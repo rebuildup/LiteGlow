@@ -388,3 +388,6 @@ Skeleton/*
 /.claude/skills/system-quality
 /.claude/skills/writing-discipline
 # skills:end
+
+# Local scratch output (house rule: temp files live under .tmp/ only)
+/.tmp/

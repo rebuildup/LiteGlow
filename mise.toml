@@ -1,13 +1,32 @@
 # Auxiliary project-local tooling; AE SDK/build toolchain ownership is unchanged.
+# NOTE: AE SDK build tasks are intentionally absent here. SDK 25.6 acquisition
+# in CI is blocked by the stale AE_SDK_DOWNLOAD_TOKEN (see
+# docs/adr/0003-verification-plan.md). SDK-dependent checks run only on
+# CI/macOS hosts with a valid token.
 
 [tools]
-bun = "1.4.2"
-
-[tasks.skills-list]
-run = "bunx skills add rebuildup/project-init --list"
+bun = "1.4.5"
 
 [tasks.skills-bootstrap]
-run = "bunx skills add rebuildup/project-init --skill '*' --agent claude-code --agent codex -y"
+description = "Install the skills pinned in skills-lock.json (aude-skills v0.21.0 + writing-discipline)"
+run = """
+bunx skills add rebuildup/aude-skills --skill code-naming system-quality github-delivery engineering-decisions correctness-assurance quality-gate agent-recovery debug-execution onboarding skill-selection --gitignore -y
+bunx skills add rebuildup/writing-skills --skill writing-discipline --gitignore -y
+"""
+
+[tasks.skills-list]
+description = "List skills available from the pinned sources"
+run = "bunx skills add rebuildup/aude-skills --list"
 
 [tasks.skills-update]
+description = "Update skills to latest versions (requires skill-selection routing per AGENTS.md)"
 run = "bunx skills update -p -y"
+
+# Template for later issues (#4/#6): once the core/ Rust workspace is added,
+# this runs the SDK-free local tests (fmt/clippy golden/contract/concurrency).
+[tasks.test:core]
+description = "Run SDK-free Rust core tests (skips until core/ is added by Issue #4)"
+run = """
+if [ ! -f core/Cargo.toml ]; then echo "core/ not yet added (Issue #4); skipping"; exit 0; fi
+cargo test --workspace
+"""
