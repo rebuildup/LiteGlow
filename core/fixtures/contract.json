@@ -1,0 +1,57 @@
+{
+  "comment": "Effect contract extracted from LiteGlow.cpp / LiteGlow.h / LiteGlowPiPL.r / LiteGlow_Strings.cpp / Win+Mac build definitions at baseline a0a4d89 (Issue #4). Pinned by core/render-core/tests/contract.rs against core/render-core/src/params.rs. None of these values may change: old AEP projects depend on them.",
+  "baseline_sha": "a0a4d89",
+  "source_files": {
+    "effect": "LiteGlow.cpp",
+    "header": "LiteGlow.h",
+    "pipl": "LiteGlowPiPL.r",
+    "strings": "LiteGlow_Strings.cpp",
+    "build_win": "Win/LiteGlow.vcxproj",
+    "build_mac": "Mac/LiteGlow.xcodeproj/project.pbxproj"
+  },
+  "registration": {
+    "name": "LiteGlow",
+    "match_name": "361do LiteGlow",
+    "category": "361do_plugins",
+    "entry_point": "EffectMain",
+    "support_url": "https://github.com/rebuildup/Ae_LiteGlow",
+    "pipl_resource_id": 16000,
+    "version_value": 524289,
+    "global_out_flags": 33555456,
+    "global_out_flags2": 167777280
+  },
+  "params": [
+    { "index": 0, "internal": "LITEGLOW_INPUT", "name": "Input", "kind": "layer", "disk_id": 0 },
+    { "index": 1, "internal": "LITEGLOW_STRENGTH", "name": "Strength", "kind": "float_slider", "min": 0, "max": 2000, "default": 800, "precision": "INTEGER", "disk_id": 1 },
+    { "index": 2, "internal": "LITEGLOW_RADIUS", "name": "Radius", "kind": "float_slider", "min": 1, "max": 50, "default": 10, "precision": "INTEGER", "disk_id": 2 },
+    { "index": 3, "internal": "LITEGLOW_THRESHOLD", "name": "Threshold", "kind": "float_slider", "min": 0, "max": 255, "default": 80, "precision": "INTEGER", "disk_id": 3 },
+    { "index": 4, "internal": "LITEGLOW_QUALITY", "name": "Quality", "kind": "popup", "choices": "Low|Medium|High", "default": 2, "disk_id": 4 },
+    { "index": 5, "internal": "LITEGLOW_BLOOM_INTENSITY", "name": "Bloom Intensity", "kind": "float_slider", "min": 0, "max": 400, "default": 150, "precision": "INTEGER", "disk_id": 5 },
+    { "index": 6, "internal": "LITEGLOW_KNEE", "name": "Threshold Softness", "kind": "float_slider", "min": 0, "max": 100, "default": 10, "precision": "INTEGER", "disk_id": 6 },
+    { "index": 7, "internal": "LITEGLOW_BLEND_MODE", "name": "Blend Mode", "kind": "popup", "choices": "Screen|Add|Normal", "default": 1, "disk_id": 7 },
+    { "index": 8, "internal": "LITEGLOW_TINT_COLOR", "name": "Tint Color", "kind": "color", "default": [255, 255, 255], "disk_id": 8 }
+  ],
+  "num_params": 9,
+  "depths": {
+    "cpu": [8, 16, 32],
+    "pixel_formats": {
+      "8": "PF_PixelFormat_ARGB32",
+      "16": "PF_PixelFormat_ARGB64",
+      "32": "PF_PixelFormat_ARGB128"
+    },
+    "gpu": "PF_PixelFormat_GPU_BGRA128 (DirectX 12 path, unchanged by Issue #4)"
+  },
+  "render_paths": {
+    "cpu": "Render/SmartRender -> ProcessWorlds: bright pass (soft knee) -> 4-pass box blur -> screen blend. Moved into the Rust core by Issue #4 (bit-exact; golden-pinned).",
+    "gpu": "SmartRenderGPU -> DirectX 12 HLSL kernels (LiteGlow{BrightPass,BlurH,BlurV,Blend}Kernel.hlsl). Unchanged.",
+    "path_recording": "Host records the AE command path (static atomic, LiteGlow_GetLastRenderPath); the core records the computed pipeline via AcTrace."
+  },
+  "known_legacy_behaviors_preserved": [
+    "Quality popup is 1-based (1=Low,2=Medium,3=High) but indexes kQualityToDownsample after clamping to 0..2: Low->ds=2, Medium->ds=2, High->ds=1. The Low-specific 4x downsample (table[0]) is unreachable.",
+    "ValidateSettings() rejects quality==3 (>= QUALITY_NUM_CHOICES) with PF_Err_UNRECOGNIZED_PARAM_TYPE: High quality renders NOTHING in the legacy implementation (host-side error).",
+    "With ds==1 (Medium/High) the bright pass reads the cleared destination world instead of the input (iterate src is the destination), producing a black glow: Medium/High CPU output is effectively the input with +/-1 float round-trip rounding.",
+    "The CPU blend ignores blendMode and always screens (Add/Normal choices have no CPU effect).",
+    "BlendScreen8/16 casts (A_u_char)/(A_u_short) can wrap for screen results above 1.0 (legacy UB, stable on x86-64); the Rust core reproduces the wrap.",
+    "Field rendering halves the vertical blur radius; PAR adjusts the horizontal radius (0.1 < par < 10 sanity window)."
+  ]
+}

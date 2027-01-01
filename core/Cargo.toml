@@ -1,0 +1,7 @@
+[workspace]
+resolver = "2"
+members = ["render-core", "render-ffi", "ref-ffi"]
+
+# Issue #4: SDK-free render core. The AE host layer (C++, repo root) links
+# the render-ffi staticlib; the ref harness (ref/) provides golden baselines.
+# See docs/spec/render-core-contract.md and SUPERVISION.md 5.1.
