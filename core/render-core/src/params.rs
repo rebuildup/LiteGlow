@@ -27,7 +27,7 @@ pub const REGISTRATION: Registration = Registration {
     entry_point: "EffectMain",
     support_url: "https://github.com/rebuildup/Ae_LiteGlow",
     pipl_resource_id: 16000,
-    version_value: 524289,
+    version_value: 557057,
     global_out_flags: 0x0200_0400,
     global_out_flags2: 0x0A00_1400,
 };

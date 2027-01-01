@@ -16,8 +16,8 @@
     "entry_point": "EffectMain",
     "support_url": "https://github.com/rebuildup/Ae_LiteGlow",
     "pipl_resource_id": 16000,
-    "version_value": 524289,
-    "version_value_provenance": "PF_VERSION(1,0,0,PF_Stage_DEVELOP,1) == 0x00080001 == 524289; literal aligned with the code-reported value by base PR #2 (PiPL fix folded into branch 1). Rez cannot expand the macro, so the literal and LiteGlow.h must stay in sync.",
+    "version_value": 557057,
+    "version_value_provenance": "PF_VERSION(1,1,0,PF_Stage_DEVELOP,1) == 0x00088001 == 557057; bumped from 1.0.0 (0x00080001 == 524289) in the 1.1.0 release PR. Rez cannot expand the macro, so the literal and LiteGlow.h must stay in sync.",
     "global_out_flags": 33555456,
     "global_out_flags2": 167777280
   },

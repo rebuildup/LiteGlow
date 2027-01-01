@@ -17,7 +17,7 @@
 | Entry point | `EffectMain` | 固定 |
 | Support URL | `https://github.com/rebuildup/Ae_LiteGlow` | 固定 |
 | PiPL resource | 16000 | 固定 |
-| Effect version | 524289 = `PF_VERSION(1,0,0,PF_Stage_DEVELOP,1)` | 固定 |
+| Effect version | 557057 = `PF_VERSION(1,1,0,PF_Stage_DEVELOP,1)`（1.1.0。旧1.0.0=524289からrelease PRでbump） | version番号はrelease毎に更新。PiPL登録名・match name・パラメータ不変 |
 | Global OutFlags | `0x02000400` | 固定 |
 | Global OutFlags2 | `0x0A001400` | 固定 |
 
