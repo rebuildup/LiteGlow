@@ -137,3 +137,22 @@ jobs:
           path: |
             verify/bench/results-ci.json
             .tmp/peakmem.txt
+
+  # Compile verification for the aexlo comparison driver (pinned aexlo
+  # =0.4.0, Cargo.lock committed, --locked). Runs on every push/PR because
+  # cargo check is cheap and aexlo supports linux hosts since 0.2.0; actually
+  # LOADING plugin binaries (win/mac) stays in verify.yml and is NOT_RUN
+  # until the SDK token is restored (ADR-0003).
+  aexlo-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CARGO_INCREMENTAL: "0"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: cargo check --locked (aexlo driver)
+        run: cargo check --locked
+        working-directory: verify/aexlo

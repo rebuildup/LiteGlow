@@ -47,5 +47,16 @@ timeout はドライバ内では判定せず、CI 側の step タイムアウト
 
 ## 依存
 
-- aexlo crate（`aexlo = "0.3"`; API は aexlo の開発中バージョンに追従する前提。
-  verify.yml の初回実行時に API 差分を確認・修正すること）。
+- aexlo crate。**`aexlo = "=0.4.0"` にpin**（crates.io版 = git tag v0.4.0 = d2cb2cf）。
+  `Cargo.lock` をコミット済みで、CI（core.yml の `aexlo-check` job）は
+  `cargo check --locked` でcompile検証する（aexlo 0.2.0以降はLinux hostで
+  cargo check が可能。実行は win/mac のみ）。0.4.0のbreaking変更
+  （`Layer<D>`/`Pixel<D>` 型付きAPI、`ParamValue::Color` のu8チャネル、
+  `set_param(usize, _)`、`set_render_size`）にはdriver側を対応済み。
+  旧SHA版と候補版は同一のpin版でロードするため、host挙動の差は混入しない。
+  aexlo の版を上げた場合は金比較ファイル（出力dump）を作り直すこと。
+- tint について: プラグインのhost層は color param を 65535 で割る
+  （継承挙動）ため、color param 経由の実効 tint は最大 255/65535 ≒ 0.0039。
+  これは AE 実機でも同じ挙動で、旧版・候補版の両バイナルに同一値が
+  渡るため比較としては有効。tint ≒ 1 の経路は SDK 不要の golden 試験
+  （ref harness が設定構造体に直接値を置く）で担保する。

@@ -37,8 +37,16 @@ def peakmem(path: str) -> dict:
 def main() -> int:
     root = pathlib.Path(__file__).resolve().parents[2]
     crit = root / "core" / "target" / "criterion"
-    out_name = sys.argv[sys.argv.index("--out") + 1] if "--out" in sys.argv else f"results-{date.today().isoformat()}.json"
-    out = root / "verify" / "bench" / out_name
+    out_arg = sys.argv[sys.argv.index("--out") + 1] if "--out" in sys.argv else f"results-{date.today().isoformat()}.json"
+    out_path = pathlib.Path(out_arg)
+    if out_path.is_absolute():
+        out = out_path
+    elif len(out_path.parts) > 1:
+        # Repo-root-relative (e.g. "verify/bench/results-ci.json" from CI).
+        out = root / out_path
+    else:
+        # Bare file name: default location next to this script.
+        out = root / "verify" / "bench" / out_path
     source = sys.argv[sys.argv.index("--source") + 1] if "--source" in sys.argv else "local"
     peaks = peakmem(sys.argv[sys.argv.index("--peakmem") + 1]) if "--peakmem" in sys.argv else {}
 
