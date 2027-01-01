@@ -48,6 +48,16 @@ lockに残った。これらは v0.21.0 移行の対象外（ADR-0002）のた�
 - ticket PR（branch `1`）の向き先は `release-1-1-0`。version bump は ticket PR
   では行わない（PiPL version 変更は別契約、ADR-0003 / 旧PR #3 の PiPL 修正参照）。
 
+## 旧PR #3 の macOS 静的資産の折込み
+
+旧PR #3（branch `chore/macos-aesdk-template`, SDK 26.5 前提）のうち、
+macOS ビルド基盤の静的資産（`project.yml` / `scripts/ae-macos.sh` /
+`docs/macos-sdk.md` / macOS 用 mise tasks・`[env]`・xcodegen pin）は
+**本基盤PRに独立コミットとして折り込む**（監督裁定。他repoと同一の資産構成）。
+SDK 26.5 は入手不可のため 25.6 表記に整えてある。実行検証（generate/build/verify）
+は本環境に macOS ホストが無いため **NOT_RUN**（`bash -n` の構文検証のみ実施）。
+PR #3 は superseded として残す（close は統合時）。
+
 ## 影響
 
 - 既定ブランチ `master` は本移行の影響を受けない（PRは `release-1-1-0` 向け）。
