@@ -156,12 +156,31 @@ jobs:
             --peakmem .tmp/peakmem.txt \
             --out "verify/bench/results-ci.json"
 
+      # Issue #6 (supervisor cross-product notice): drift-robust paired
+      # (interleaved) A/B measurement. The criterion layout measures the
+      # rust block and the ref block in separate windows, so machine drift
+      # between the windows can masquerade as an implementation difference
+      # (quiet-CI run 53130681031 recorded physically impossible orderings).
+      # The paired bench interleaves the implementations sample-by-sample;
+      # its PAIRED_RESULTS line is the drift-robust verdict instrument.
+      - name: Run paired A/B bench (rust vs ref, interleaved)
+        working-directory: core
+        run: |
+          cargo bench -p render-ffi --bench paired 2>&1 | tee ../.tmp/paired-bench.txt
+          grep -E "^kernel_|PAIRED_RESULTS" ../.tmp/paired-bench.txt
+
       - uses: actions/upload-artifact@v4
+        name: Upload criterion results
         with:
           name: bench-results
           path: |
             verify/bench/results-ci.json
             .tmp/peakmem.txt
+
+      - uses: actions/upload-artifact@v4
+        name: Upload paired bench results
+        with:
+          path: .tmp/paired-bench.txt
 
   # Compile verification for the aexlo comparison driver (pinned aexlo
   # =0.4.0, Cargo.lock committed, --locked). Runs on every push/PR because

@@ -279,8 +279,159 @@ pub(crate) unsafe fn bright_pass(bright: &mut [u8], ds_w: i32, ds_h: i32, cx: &B
     }
 }
 
+/// Byte offset of the pixel at along-position `p` / across-position `q`.
+/// `VERT == false` (horizontal pass): `p` is x and `q` is y; taps vary `p`.
+/// `VERT == true` (vertical pass): `p` is y and `q` is x; taps vary `p`.
+#[inline]
+fn px_off<const VERT: bool>(w: i32, p: i32, q: i32, px: usize) -> usize {
+    if VERT {
+        ((p * w + q) as usize) * px
+    } else {
+        ((q * w + p) as usize) * px
+    }
+}
+
+/// Geometry bundle for the specialized blur passes (plain data; keeps the
+/// pass helpers under the clippy argument limit).
+struct BlurDims {
+    w: i32,
+    h: i32,
+    r: i32,
+    px: usize,
+}
+
+// Unchecked per-pixel channel accessors for the bulk-validated blur path
+// (Issue #6). SAFETY contract shared by all of them: the caller (`blur_pass`)
+// has validated `src.len() >= w*h*px` and `dst.len() >= w*h*px` in bulk, and
+// every offset handed here is a pixel offset within `[0, w*h*px)` produced by
+// `px_off` with in-range coordinates, so each channel access stays inside the
+// buffer. Channel order is A, R, G, B (AE-native; see `CH_*`).
+
+/// Read one 8bpp pixel as `[i32; 4]` (A, R, G, B).
+#[inline]
+unsafe fn read_px8(b: &[u8], off: usize) -> [i32; 4] {
+    // SAFETY: see the bulk-validation contract above; off + 4 <= b.len().
+    [
+        *b.get_unchecked(off + CH_A) as i32,
+        *b.get_unchecked(off + CH_R) as i32,
+        *b.get_unchecked(off + CH_G) as i32,
+        *b.get_unchecked(off + CH_B) as i32,
+    ]
+}
+
+/// Write one 8bpp pixel from channel sums (legacy rounded average,
+/// `(sum + count/2) / count`, i32->u8 truncating cast preserved).
+#[inline]
+unsafe fn write_px8(b: &mut [u8], off: usize, sums: [i32; 4], count: i32, half: i32) {
+    // SAFETY: see the bulk-validation contract above.
+    *b.get_unchecked_mut(off + CH_A) = ((sums[0] + half) / count) as u8;
+    *b.get_unchecked_mut(off + CH_R) = ((sums[1] + half) / count) as u8;
+    *b.get_unchecked_mut(off + CH_G) = ((sums[2] + half) / count) as u8;
+    *b.get_unchecked_mut(off + CH_B) = ((sums[3] + half) / count) as u8;
+}
+
+/// Unchecked little-endian u16 channel read.
+#[inline]
+unsafe fn get_u16_u(b: &[u8], off: usize) -> u16 {
+    // SAFETY: off + 2 <= b.len() per the bulk-validation contract above.
+    u16::from_le_bytes([*b.get_unchecked(off), *b.get_unchecked(off + 1)])
+}
+
+/// Unchecked little-endian u16 channel write.
+#[inline]
+unsafe fn set_u16_u(b: &mut [u8], off: usize, v: u16) {
+    // SAFETY: off + 2 <= b.len() per the bulk-validation contract above.
+    b.get_unchecked_mut(off..off + 2)
+        .copy_from_slice(&v.to_le_bytes());
+}
+
+/// Read one 16bpp pixel as `[i32; 4]` (A, R, G, B).
+#[inline]
+unsafe fn read_px16(b: &[u8], off: usize) -> [i32; 4] {
+    // SAFETY: see the bulk-validation contract above; off + 8 <= b.len().
+    [
+        get_u16_u(b, off + CH_A * 2) as i32,
+        get_u16_u(b, off + CH_R * 2) as i32,
+        get_u16_u(b, off + CH_G * 2) as i32,
+        get_u16_u(b, off + CH_B * 2) as i32,
+    ]
+}
+
+/// Write one 16bpp pixel from channel sums (legacy rounded average,
+/// i32->u16 truncating cast preserved).
+#[inline]
+unsafe fn write_px16(b: &mut [u8], off: usize, sums: [i32; 4], count: i32, half: i32) {
+    // SAFETY: see the bulk-validation contract above.
+    set_u16_u(b, off + CH_A * 2, ((sums[0] + half) / count) as u16);
+    set_u16_u(b, off + CH_R * 2, ((sums[1] + half) / count) as u16);
+    set_u16_u(b, off + CH_G * 2, ((sums[2] + half) / count) as u16);
+    set_u16_u(b, off + CH_B * 2, ((sums[3] + half) / count) as u16);
+}
+
+/// Unchecked little-endian f32 channel read.
+#[inline]
+unsafe fn get_f32_u(b: &[u8], off: usize) -> f32 {
+    // SAFETY: off + 4 <= b.len() per the bulk-validation contract above.
+    f32::from_le_bytes([
+        *b.get_unchecked(off),
+        *b.get_unchecked(off + 1),
+        *b.get_unchecked(off + 2),
+        *b.get_unchecked(off + 3),
+    ])
+}
+
+/// Unchecked little-endian f32 channel write.
+#[inline]
+unsafe fn set_f32_u(b: &mut [u8], off: usize, v: f32) {
+    // SAFETY: off + 4 <= b.len() per the bulk-validation contract above.
+    b.get_unchecked_mut(off..off + 4)
+        .copy_from_slice(&v.to_le_bytes());
+}
+
+/// Read one 32bpp pixel as `[f32; 4]` (A, R, G, B).
+#[inline]
+unsafe fn read_f32x4(b: &[u8], off: usize) -> [f32; 4] {
+    // SAFETY: see the bulk-validation contract above; off + 16 <= b.len().
+    [
+        get_f32_u(b, off),
+        get_f32_u(b, off + 4),
+        get_f32_u(b, off + 8),
+        get_f32_u(b, off + 12),
+    ]
+}
+
+/// Write one 32bpp pixel from channel accumulators, dividing each by the
+/// tap count (verbatim: one division per channel, no reciprocal multiply).
+#[inline]
+unsafe fn write_f32x4(b: &mut [u8], off: usize, acc: [f32; 4], cf: f32) {
+    // SAFETY: see the bulk-validation contract above.
+    for (k, a) in acc.iter().enumerate() {
+        set_f32_u(b, off + k * 4, a / cf);
+    }
+}
+
 /// Blur pass over tight intermediate buffers (dims w x h), radius `r`,
 /// horizontal or vertical (edge-clamped box average, verbatim math).
+///
+/// Issue #6 / ADR-0005 optimization (byte-exact; golden-verified):
+/// the per-tap bounds-checked slice access dominated the heavy loads
+/// (up to -36% vs the legacy kernel in the quiet CI bench). This version:
+/// - validates `src`/`dst` in bulk once and then uses localized unchecked
+///   access (SAFETY comments on every helper; SUPERVISION.md 5.2),
+/// - specializes per depth and direction once per pass (no per-pixel
+///   `match depth`),
+/// - splits border pixels (edge-clamped taps, verbatim clamped loop) from
+///   interior pixels (no clamping needed; identical tap values in the
+///   identical tap order),
+/// - keeps the four channel accumulators together (`[f32;4]` / `[i32;4]`)
+///   so the per-tap work vectorizes across channels. Channels are
+///   independent accumulations, so this changes no operation order within
+///   a channel — the f32 results stay bit-identical,
+/// - uses a sliding-window sum for the integer depths (8/16bpp): integer
+///   addition/subtraction is exact, so removing the outgoing tap and
+///   adding the incoming tap yields the identical integer sum the legacy
+///   per-tap loop accumulates (no rounding anywhere before the unchanged
+///   `(sum + count/2) / count` division) — byte-identical results.
 pub(crate) fn blur_pass(
     src: &[u8],
     dst: &mut [u8],
@@ -291,80 +442,158 @@ pub(crate) fn blur_pass(
     vertical: bool,
 ) {
     let px = crate::abi::pixel_size(depth).unwrap();
-    for y in 0..h {
-        for x in 0..w {
-            let off = (y * w + x) as usize * px;
-            let count = 2 * r + 1;
-            debug_assert!(count > 0);
-            if count <= 0 {
-                // Legacy fallback: copy the input pixel (unreachable with the
-                // contract radii, kept for parity).
-                let n = px;
-                dst[off..off + n].copy_from_slice(&src[off..off + n]);
-                continue;
-            }
-            match depth {
-                8 => {
-                    let (mut rs, mut gs, mut bs, mut as_) = (0i32, 0i32, 0i32, 0i32);
-                    for i in -r..=r {
-                        let (bx, by) = blur_coords(x, y, i, w, h, vertical);
-                        let o = (by * w + bx) as usize * px;
-                        rs += src[o + CH_R] as i32;
-                        gs += src[o + CH_G] as i32;
-                        bs += src[o + CH_B] as i32;
-                        as_ += src[o + CH_A] as i32;
+    let count = 2 * r + 1;
+    // One-shot bulk bounds validation. The intermediate buffers are tight
+    // (`dispatch_kernel` allocates exactly w*h*px), so a violation is an
+    // internal bug; the panic is reported as AcStatus_PANIC by the FFI
+    // boundary — the same observable behavior as the previous per-access
+    // bounds checks.
+    let plane = (w as usize)
+        .checked_mul(h as usize)
+        .and_then(|n| n.checked_mul(px))
+        .expect("blur_pass: w*h*pixel_size overflow");
+    assert!(
+        src.len() >= plane && dst.len() >= plane,
+        "blur_pass: intermediate buffer smaller than w*h*pixel_size"
+    );
+    if count <= 0 {
+        // Legacy fallback: copy the input pixels (unreachable with the
+        // contract radii, kept for parity).
+        dst[..plane].copy_from_slice(&src[..plane]);
+        return;
+    }
+    let half = count / 2;
+    let dims = BlurDims { w, h, r, px };
+    match (depth, vertical) {
+        (8, false) => blur_int::<false, _, _>(
+            src,
+            dst,
+            &dims,
+            |s: &[u8], o: usize| unsafe { read_px8(s, o) },
+            |d: &mut [u8], o: usize, sums: [i32; 4]| unsafe { write_px8(d, o, sums, count, half) },
+        ),
+        (8, true) => blur_int::<true, _, _>(
+            src,
+            dst,
+            &dims,
+            |s: &[u8], o: usize| unsafe { read_px8(s, o) },
+            |d: &mut [u8], o: usize, sums: [i32; 4]| unsafe { write_px8(d, o, sums, count, half) },
+        ),
+        (16, false) => blur_int::<false, _, _>(
+            src,
+            dst,
+            &dims,
+            |s: &[u8], o: usize| unsafe { read_px16(s, o) },
+            |d: &mut [u8], o: usize, sums: [i32; 4]| unsafe { write_px16(d, o, sums, count, half) },
+        ),
+        (16, true) => blur_int::<true, _, _>(
+            src,
+            dst,
+            &dims,
+            |s: &[u8], o: usize| unsafe { read_px16(s, o) },
+            |d: &mut [u8], o: usize, sums: [i32; 4]| unsafe { write_px16(d, o, sums, count, half) },
+        ),
+        (_, false) => blur_f32::<false>(src, dst, &dims),
+        (_, true) => blur_f32::<true>(src, dst, &dims),
+    }
+}
+
+/// Integer box blur (depths 8/16), horizontal (`VERT == false`) or vertical.
+/// Border pixels use the verbatim edge-clamped tap loop; interior pixels use
+/// the exact sliding-window sum (see `blur_pass` for the byte-exactness
+/// argument). `rd`/`wr` are the per-depth unchecked channel accessors.
+fn blur_int<const VERT: bool, R, W>(src: &[u8], dst: &mut [u8], dims: &BlurDims, rd: R, wr: W)
+where
+    R: Fn(&[u8], usize) -> [i32; 4],
+    W: Fn(&mut [u8], usize, [i32; 4]),
+{
+    let (w, h, r, px) = (dims.w, dims.h, dims.r, dims.px);
+    let count = 2 * r + 1;
+    let along = if VERT { h } else { w };
+    let across = if VERT { w } else { h };
+    let first = r; // first interior along-position (inclusive)
+    let last = along - 1 - r; // last interior along-position (inclusive)
+    for q in 0..across {
+        // Running window sums; valid from `first` to `last`.
+        let mut sums = [0i32; 4];
+        for p in 0..along {
+            if p >= first && p <= last {
+                if p == first {
+                    sums = [0i32; 4];
+                    for t in 0..count {
+                        let v = rd(src, px_off::<VERT>(w, first - r + t, q, px));
+                        for k in 0..4 {
+                            sums[k] += v[k];
+                        }
                     }
-                    dst[off + CH_R] = ((rs + count / 2) / count) as u8;
-                    dst[off + CH_G] = ((gs + count / 2) / count) as u8;
-                    dst[off + CH_B] = ((bs + count / 2) / count) as u8;
-                    dst[off + CH_A] = ((as_ + count / 2) / count) as u8;
-                }
-                16 => {
-                    let (mut rs, mut gs, mut bs, mut as_) = (0i32, 0i32, 0i32, 0i32);
-                    for i in -r..=r {
-                        let (bx, by) = blur_coords(x, y, i, w, h, vertical);
-                        let o = (by * w + bx) as usize * px;
-                        rs += get_u16(src, o + CH_R * 2) as i32;
-                        gs += get_u16(src, o + CH_G * 2) as i32;
-                        bs += get_u16(src, o + CH_B * 2) as i32;
-                        as_ += get_u16(src, o + CH_A * 2) as i32;
+                } else {
+                    // Slide: drop the outgoing tap, add the incoming tap.
+                    let out_v = rd(src, px_off::<VERT>(w, p - 1 - r, q, px));
+                    let in_v = rd(src, px_off::<VERT>(w, p + r, q, px));
+                    for k in 0..4 {
+                        sums[k] += in_v[k] - out_v[k];
                     }
-                    set_u16(dst, off + CH_R * 2, ((rs + count / 2) / count) as u16);
-                    set_u16(dst, off + CH_G * 2, ((gs + count / 2) / count) as u16);
-                    set_u16(dst, off + CH_B * 2, ((bs + count / 2) / count) as u16);
-                    set_u16(dst, off + CH_A * 2, ((as_ + count / 2) / count) as u16);
                 }
-                _ => {
-                    let (mut rs, mut gs, mut bs, mut as_) = (0.0f32, 0.0f32, 0.0f32, 0.0f32);
-                    for i in -r..=r {
-                        let (bx, by) = blur_coords(x, y, i, w, h, vertical);
-                        let o = (by * w + bx) as usize * px;
-                        rs += get_f32(src, o + CH_R * 4);
-                        gs += get_f32(src, o + CH_G * 4);
-                        bs += get_f32(src, o + CH_B * 4);
-                        as_ += get_f32(src, o + CH_A * 4);
+                wr(dst, px_off::<VERT>(w, p, q, px), sums);
+            } else {
+                // Border: verbatim edge-clamped tap loop.
+                let mut bsums = [0i32; 4];
+                for i in -r..=r {
+                    let tp = c_max_i(0, c_min_i(along - 1, p + i));
+                    let v = rd(src, px_off::<VERT>(w, tp, q, px));
+                    for k in 0..4 {
+                        bsums[k] += v[k];
                     }
-                    // Verbatim: plain f32 accumulation in tap order, then a
-                    // single division (no reassociation).
-                    let c = count as f32;
-                    set_f32(dst, off + CH_R * 4, rs / c);
-                    set_f32(dst, off + CH_G * 4, gs / c);
-                    set_f32(dst, off + CH_B * 4, bs / c);
-                    set_f32(dst, off + CH_A * 4, as_ / c);
                 }
+                wr(dst, px_off::<VERT>(w, p, q, px), bsums);
             }
         }
     }
 }
 
-#[inline]
-fn blur_coords(x: i32, y: i32, i: i32, w: i32, h: i32, vertical: bool) -> (i32, i32) {
-    if vertical {
-        let sy = c_max_i(0, c_min_i(h - 1, y + i));
-        (x, sy)
-    } else {
-        let sx = c_max_i(0, c_min_i(w - 1, x + i));
-        (sx, y)
+/// 32bpp box blur, horizontal (`VERT == false`) or vertical. Per-pixel tap
+/// accumulation in tap order i = -r..=r with the four channel accumulators
+/// together (no reassociation within a channel — bit-identical to the legacy
+/// loop; see `blur_pass`).
+fn blur_f32<const VERT: bool>(src: &[u8], dst: &mut [u8], dims: &BlurDims) {
+    let (w, h, r, px) = (dims.w, dims.h, dims.r, dims.px);
+    let count = 2 * r + 1;
+    let cu = count as usize;
+    let along = if VERT { h } else { w };
+    let across = if VERT { w } else { h };
+    let tap_stride = if VERT { w as usize * px } else { px };
+    let first = r;
+    let last = along - 1 - r;
+    let cf = count as f32;
+    for q in 0..across {
+        for p in 0..along {
+            let mut acc = [0f32; 4];
+            if p >= first && p <= last {
+                // Interior: contiguous (H) / row-strided (V) taps, no
+                // clamping; identical values in the identical tap order.
+                let base = px_off::<VERT>(w, p - r, q, px);
+                for t in 0..cu {
+                    // SAFETY: bulk-validated by blur_pass; base +
+                    // (count-1)*tap_stride is the last tap, in plane.
+                    let v = unsafe { read_f32x4(src, base + t * tap_stride) };
+                    for k in 0..4 {
+                        acc[k] += v[k];
+                    }
+                }
+            } else {
+                // Border: verbatim edge-clamped tap loop.
+                for i in -r..=r {
+                    let tp = c_max_i(0, c_min_i(along - 1, p + i));
+                    // SAFETY: tp clamped to [0, along); bulk-validated.
+                    let v = unsafe { read_f32x4(src, px_off::<VERT>(w, tp, q, px)) };
+                    for k in 0..4 {
+                        acc[k] += v[k];
+                    }
+                }
+            }
+            // SAFETY: pixel offset in plane; bulk-validated by blur_pass.
+            unsafe { write_f32x4(dst, px_off::<VERT>(w, p, q, px), acc, cf) };
+        }
     }
 }
 

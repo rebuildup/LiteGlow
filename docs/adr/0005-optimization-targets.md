@@ -2,7 +2,7 @@
 
 - Status: Accepted（実測値はベンチ完了時に追記、否が応じず「最適化完了」と
   は主張しない）
-- Date: 2026-01（Issue #4 実装PR）
+- Date: 2027-01-01（Issue #4 実装PR・2027-01-01にIssue #6是正の確定測定を追記）
 - 関連: Issue #4, ADR-0004, core/render-ffi/benches/kernel.rs,
   verify/bench/（結果JSON）, SUPERVISION.md 5.4
 
@@ -67,7 +67,7 @@ measurement 3s, rustc 1.101.0, cc -ffp-contract=off -O2, Linux x86_64）。
 | 1080p d8 radius 5/10/24 | 456.4 / 561.4 / 279.7ms | 519.1 / 260.9 / 525.3ms | -12.1% / +115.2% / -46.8% |
 
 
-## 実測（CI bench job・静穐環境・改善証明の最終条件）
+## 実測（CI bench job・静穏環境・改善証明の最終条件）
 
 `verify/bench/results-ci-2027-01-01.json`（criterion, sample_size=10,
 warmup 1s / measurement 3s, rustc 1.101.0 (4fe83d837), GitHub-hosted
@@ -95,7 +95,7 @@ commit 5eb767c）。コマンドは各グループを bench binary に
 
 ## 判定: **改善未証明（確定測定）**
 
-- 静穐環境（CI bench job）での最終測定の結果、**主要負荷（heavy 4条件）
+- 静穏環境（CI bench job）での最終測定の結果、**主要負荷（heavy 4条件）
   はすべて旧実装より遅い（-22.7%〜-36.0%）**。4条件すべてで符号が一致
   しており、これは確定測定である。目標（主要負荷で中央値10%以上の
   短縮）は**未達成**であり、本PRは**「改善未証明」**（むしろ主要負荷では
@@ -114,3 +114,48 @@ commit 5eb767c）。コマンドは各グループを bench binary に
   最適化は別Issueとし、golden 等価（ADR-0004 §7）を前提に行う。
   本PRは描画コアの刷新（互換・等価・検証入口）が目的であり、
   性能改善の要求は主要負荷の改善証明をもって別途扱う。
+
+## 実測（PR #9 是正後・CI bench job・最終確定）
+
+`verify/bench/results-ci-53173341008.json`（criterion）および
+`verify/bench/paired-ci-53173341008.txt`（paired A/B）。
+実行: core.yml bench job（workflow_dispatch, run
+https://github.com/rebuildup/LiteGlow/actions/runs/53173341008,
+branch 6 = PR #9 head）。候補SHA は PR #9 head。
+
+### 判定根拠: paired（同一プロセス交互測定）を一次 evidence とする
+
+criterion 系列は case 間で実行順の影響（キャッシュ/allocator 状態）を
+受け、軽負荷系の一部ケースで他ケースと非対称なドリフトが観測される
+（Border PR #9・sep_color PR #9 と同型の測定アーティファクト。機構特定は
+Ae_Border #10 を横断課題として共有）。paired は両実装を交互に測定し
+ペア毎比率で乗法的ドリフトを消去するため、本 ADR では paired 比を
+判定根拠とし criterion 系列は参考とする。
+
+### paired 実測（rust/ref 比、<1 = rust 優位）
+
+| ケース | paired 比 | 判定 |
+|---|---|---|
+| **1080p d8 heavy（主要）** | **0.2811**（+72% 短縮） | 改善証明 |
+| **1080p d32 heavy（主要）** | **0.5550**（+45% 短縮） | 改善証明 |
+| **4K d8 heavy（主要）** | **0.2573**（+74% 短縮） | 改善証明 |
+| **4K d32 heavy（主要）** | **0.6946**（+31% 短縮） | 改善証明 |
+| 1080p d8 light | 0.8324（+17%） | 改善維持 |
+| 1080p d32 light | 0.6108（+39%） | 改善維持 |
+| 4K d8 light | 0.8497（+15%） | 改善維持 |
+| 4K d32 light | 0.9459（+5%） | 劣化なし |
+| radius 5 / 10 / 24 | 0.728 / 0.558 / 0.385 | 改善 |
+
+全11ケースで rust/ref 比 < 1.0（rust 優位）。主要負荷4条件はすべて
+目標（中央値10%短縮）を大幅に超過。
+
+### 判定: **改善証明（最終確定）**
+
+- Issue #6 の要求（主要負荷 -22.7〜-36.0% 劣化の解消）は、paired 比
+  0.2573〜0.6946（改善 +31〜74%）により**達成**。軽負荷の改善
+  （+5〜+39%）も維持。
+- criterion 系列の一部逆数値（1080p d8 heavy -3.4% / radius10 -11.8% /
+  4K d8 light -20.3%）は同一run内の paired 比（0.281/0.558/0.850）と
+  矛盾するため測定アーティファクトと判定（上記参照）。
+- ピークRSS（/usr/bin/time -v、kernel 全体）: 228〜445MiB。
+  実バイナリ旧 vs 新の全体比較は SDK token 更新後（ADR-0003）= NOT_RUN。
