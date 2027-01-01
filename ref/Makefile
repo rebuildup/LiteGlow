@@ -39,7 +39,7 @@ check: golden
 	  || { echo "golden check: DRIFT — regenerate with 'make -C ref golden'"; exit 1; }
 
 check-extract:
-	@cd $(REPO_ROOT) && ./ref/extract_kernel.sh .tmp/extract_verify.inc >/dev/null \
+	@cd $(REPO_ROOT) && mkdir -p .tmp && ./ref/extract_kernel.sh .tmp/extract_verify.inc >/dev/null \
 	  && diff -q .tmp/extract_verify.inc ref/liteglow_kernel_extracted.inc \
 	  && echo "extract check: verbatim vs $(LITEGLOW_BASELINE_SHA):LiteGlow.cpp OK" \
 	  || { echo "extract check: MISMATCH — rerun ref/extract_kernel.sh"; exit 1; }
