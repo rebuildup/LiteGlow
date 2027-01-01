@@ -33,12 +33,14 @@ def main() -> int:
         if not times:
             continue
         key = f"{group}/{func}"
+        # criterion sample.json "times" are in NANOSECONDS.
+        secs = [t / 1e9 for t in times]
         rows[key] = {
             "bench": group,
             "impl": func,
-            "samples": len(times),
-            "median_s": statistics.median(times),
-            "p95_s": sorted(times)[int(0.95 * (len(times) - 1))],
+            "samples": len(secs),
+            "median_s": statistics.median(secs),
+            "p95_s": sorted(secs)[int(0.95 * (len(secs) - 1))],
         }
 
     # Pair rust vs ref per bench group.
