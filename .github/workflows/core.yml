@@ -14,7 +14,11 @@ jobs:
   core:
     runs-on: ubuntu-latest
     steps:
+      # Full history: ref/extract_kernel.sh and the header check read
+      # LiteGlow.cpp/.h at the Issue #4 baseline SHA via `git show`.
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: "Guard: detect Rust core workspace"
         id: guard
