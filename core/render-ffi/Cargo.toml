@@ -1,0 +1,19 @@
+[package]
+name = "render-ffi"
+version = "0.1.0"
+edition = "2021"
+description = "C ABI boundary for the LiteGlow Rust render core (catch_unwind, buffer validation, status codes)"
+
+[lib]
+crate-type = ["cdylib", "staticlib", "rlib"]
+
+[dependencies]
+render-core = { path = "../render-core" }
+
+[dev-dependencies]
+criterion = "0.5"
+ref-ffi = { path = "../ref-ffi" }
+
+[[bench]]
+name = "kernel"
+harness = false

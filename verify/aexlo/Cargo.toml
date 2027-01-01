@@ -1,0 +1,29 @@
+[package]
+name = "liteglow-aexlo-verify"
+version = "0.1.0"
+edition = "2021"
+description = "Host-external old-vs-new render comparison driver for LiteGlow via aexlo (Issue #4 acceptance 2)"
+# Runs on Windows x64 / macOS arm64 only (aexlo requirement). NOT_RUN in this
+# environment: no plugin binaries can be built while AE_SDK_DOWNLOAD_TOKEN is
+# stale (docs/adr/0003-verification-plan.md). Run via .github/workflows/verify.yml.
+# `cargo check` (compile verification) DOES run on Linux in core.yml (aexlo
+# supports cargo check on linux hosts since 0.2.0).
+
+[dependencies]
+# Pinned to exactly 0.4.0 (crates.io, git tag v0.4.0 = d2cb2cf): cross-product
+# ruling. 0.4.0 cargo-checks on linux / aarch64-apple-darwin / x86_64-pc-windows-msvc.
+# Cargo.lock is committed and CI runs with --locked. Old-SHA and candidate
+# binaries are compared through this same pinned version, so host behaviour
+# cannot differ between the two sides.
+aexlo = "=0.4.0"
+serde_json = "1"
+
+[[bin]]
+name = "aexlo-verify"
+path = "src/main.rs"
+
+# Every aexlo call sits behind #[cfg(any(windows, macos))]; on the ubuntu
+# cargo-check CI job (compile verification only, ADR-0003) the dependency
+# looks unused, which is expected.
+[lints.cargo]
+unused_dependencies = "allow"

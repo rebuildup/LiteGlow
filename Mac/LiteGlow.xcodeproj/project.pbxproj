@@ -78,11 +78,30 @@
 		};
 /* End PBXGroup section */
 
+/* Begin PBXShellScriptBuildPhase section */
+		AA1004010000000000000001 /* Build Rust Render Core */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+			);
+			name = "Build Rust Render Core";
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "set -e\ncargo build --release -p render-ffi --target aarch64-apple-darwin\ncargo build --release -p render-ffi --target x86_64-apple-darwin\nmkdir -p ../core/build/core\nlipo -create ../core/target/aarch64-apple-darwin/release/librender_ffi.a ../core/target/x86_64-apple-darwin/release/librender_ffi.a -output ../core/build/core/librender_ffi.a";
+		};
+/* End PBXShellScriptBuildPhase section */
+
 /* Begin PBXNativeTarget section */
 		C4E618CB095A3CE80012CA3F /* LiteGlow */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = C4E618CE095A3CE90012CA3F /* Build configuration list for PBXNativeTarget "LiteGlow" */;
 			buildPhases = (
+				AA1004010000000000000001 /* Build Rust Render Core */,
 				C4E618C8095A3CE80012CA3F /* Resources */,
 				C4E618C9095A3CE80012CA3F /* Sources */,
 				C4E618CA095A3CE80012CA3F /* Frameworks */,
@@ -292,6 +311,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
+				OTHER_LDFLAGS = "$(PROJECT_DIR)/../core/build/core/librender_ffi.a";
 				ARCHS = "$(ARCHS_STANDARD)";
 				CLANG_ENABLE_OBJC_WEAK = YES;
 				COMBINE_HIDPI_IMAGES = YES;
@@ -315,6 +335,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
+				OTHER_LDFLAGS = "$(PROJECT_DIR)/../core/build/core/librender_ffi.a";
 				ARCHS = "$(ARCHS_STANDARD)";
 				CLANG_ENABLE_OBJC_WEAK = YES;
 				COMBINE_HIDPI_IMAGES = YES;

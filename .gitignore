@@ -395,3 +395,12 @@ Skeleton/*
 
 # Local scratch output (house rule: temp files live under .tmp/ only)
 /.tmp/
+
+# Rust core workspace build output (Issue #4)
+core/target/
+# aexlo comparison driver build output (verify/aexlo, Cargo.lock IS committed)
+verify/aexlo/target/
+# Reference harness binary (ref/, built by make -C ref)
+ref/ref_harness
+# Universal Rust core artifact built by the Mac pre-build script (lipo output)
+core/build/

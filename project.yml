@@ -37,6 +37,23 @@ targets:
         optional: false
     dependencies:
       - sdk: Cocoa.framework
+    # Rust render core (Issue #4): build the staticlib for both Apple
+    # silicon and Intel and lipo them into one archive before compiling the
+    # C++ sources, mirroring the universal ARCHS of this target. Requires
+    # rustup targets aarch64-apple-darwin and x86_64-apple-darwin
+    # (see docs/build-rust-core.md).
+    preBuildScripts:
+      - name: Build Rust render core
+        script: |
+          set -e
+          cd "$SRCROOT/core"
+          cargo build --release -p render-ffi --target aarch64-apple-darwin
+          cargo build --release -p render-ffi --target x86_64-apple-darwin
+          mkdir -p build/core
+          lipo -create \
+            target/aarch64-apple-darwin/release/librender_ffi.a \
+            target/x86_64-apple-darwin/release/librender_ffi.a \
+            -output build/core/librender_ffi.a
     settings:
       base:
         INFOPLIST_FILE: Mac/LiteGlow.plugin-Info.plist
@@ -78,6 +95,11 @@ targets:
         CODE_SIGNING_REQUIRED: YES
         CODE_SIGNING_ALLOWED: YES
         OTHER_CODE_SIGN_FLAGS: "--timestamp=none"
+        # Link the universal Rust render core staticlib (built by the
+        # pre-build script above).
+        OTHER_LDFLAGS:
+          - "$(inherited)"
+          - "$(SRCROOT)/core/build/core/librender_ffi.a"
       configs:
         Debug:
           ONLY_ACTIVE_ARCH: YES

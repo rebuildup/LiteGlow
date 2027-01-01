@@ -1,0 +1,13 @@
+[package]
+name = "ref-ffi"
+version = "0.1.0"
+edition = "2021"
+description = "C ABI wrapper over the verbatim legacy kernel (ref/), built with cc at -O2 for benches and cross-checks"
+
+[dependencies]
+
+[build-dependencies]
+cc = "1"
+
+[dependencies.render-core]
+path = "../render-core"

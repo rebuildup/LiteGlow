@@ -1,0 +1,48 @@
+# Heavy verification entry points (Issue #4). workflow_dispatch only
+# (SUPERVISION.md §4: heavy benches and aexlo comparisons do not run on
+# every push). Current status of each job is NOT_RUN — see the reasons
+# inline and docs/adr/0003-verification-plan.md.
+name: verify
+
+on:
+  workflow_dispatch:
+
+jobs:
+  # NOT_RUN until AE_SDK_DOWNLOAD_TOKEN is restored: the plugin binaries
+  # (old SHA + candidate) cannot be built, so there is nothing to compare.
+  aexlo-compare:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            ext: .aex
+          - os: macos-26
+            ext: .plugin
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: "Status note"
+        run: |
+          echo "NOT_RUN prerequisite: build.yml must produce old + candidate binaries first"
+          echo "(blocked by stale AE_SDK_DOWNLOAD_TOKEN; ADR-0003)."
+      # Once binaries exist (build artifacts old/<name>.aex and cand/<name>.aex):
+      # - name: Build driver
+      #   run: cargo build --release
+      #   working-directory: verify/aexlo
+      # - name: Render + compare (all tight-stride golden cases x depths)
+      #   run: |
+      #     set -e
+      #     for case in $(python - <<'PY'
+      # ... enumerate verify/golden/manifest.json; render old + cand; compare.
+      # Failure classification per verify/aexlo/README.md (exit 3/4/5/6).
+
+  # NOTE: the kernel bench job lives in core.yml gated by
+  # `if: github.event_name == 'workflow_dispatch'` (dispatch it with
+  # --ref <ticket branch>). GitHub cannot dispatch a workflow that is not on
+  # the default branch before merge, so it cannot live here (verified by the
+  # RGBDelay mirror PR). The bench job measures medians/p95 AND peak RSS per
+  # bench group (Issue #4 review M1: peak memory is recorded in the quiet CI
+  # environment) and uploads verify/bench/results-ci.json as an artifact.
