@@ -19,11 +19,15 @@ run = "bunx skills add rebuildup/aude-skills --list"
 description = "Update skills to latest versions (requires skill-selection routing per AGENTS.md)"
 run = "bunx skills update -p -y"
 
-# Template for later issues (#4/#6): once the core/ Rust workspace is added,
-# this runs the SDK-free local tests (fmt/clippy golden/contract/concurrency).
+# Template for the render-core PR (Issue #4): once the core/ Rust workspace
+# is added, this runs the SDK-free local checks mirroring core.yml.
 [tasks."test:core"]
-description = "Run SDK-free Rust core tests (skips until core/ is added by Issue #4)"
+description = "Run SDK-free Rust core checks (fmt/clippy/test/release-test); skip until core/ lands"
 run = """
 if [ ! -f core/Cargo.toml ]; then echo "core/ not yet added (Issue #4); skipping"; exit 0; fi
+cd core
+cargo fmt --check
+cargo clippy --workspace -- -D warnings
 cargo test --workspace
+cargo test --workspace --release
 """
