@@ -1,0 +1,125 @@
+# LiteGlow 描画コア契約（render-core contract）
+
+- Status: Accepted（Issue #4 実装PR）
+- 比較元（旧実装）: `LiteGlow.cpp@a0a4d89`（Issue #4 記載の調査時点 master）
+- 抽出元: `LiteGlow.cpp` / `LiteGlow.h` / `LiteGlowPiPL.r` / `LiteGlow_Strings.cpp` /
+  `Win/LiteGlow.vcxproj` / `Mac/LiteGlow.xcodeproj`
+- 機械可読な抽出記録: `core/fixtures/contract.json`（`core/render-core/tests/contract.rs`
+  が `core/render-core/src/params.rs` と突合し、変更を検出する）
+
+## 1. 登録契約（PiPL・PluginDataEntryFunction2）
+
+| 項目 | 値 | 変更可否 |
+|---|---|---|
+| 登録名 | `LiteGlow` | 固定 |
+| Match name | `361do LiteGlow` | 固定（既存AEPの参照識別子） |
+| Category | `361do_plugins` | 固定 |
+| Entry point | `EffectMain` | 固定 |
+| Support URL | `https://github.com/rebuildup/Ae_LiteGlow` | 固定 |
+| PiPL resource | 16000 | 固定 |
+| Effect version | 524289 = `PF_VERSION(1,0,0,PF_Stage_DEVELOP,1)` | 固定 |
+| Global OutFlags | `0x02000400` | 固定 |
+| Global OutFlags2 | `0x0A001400` | 固定 |
+
+## 2. パラメータ契約（ParamsSetup・保存値）
+
+パラメータ順序・disk ID・型・既定値・範囲はすべて固定。disk ID は既存AEPの
+保存データのキーであり、絶対に変更しない。
+
+| # | 内部名 | UI名 | 型 | 範囲/選択肢 | 既定 | disk ID |
+|---|---|---|---|---|---|---|
+| 0 | LITEGLOW_INPUT | (入力レイヤ) | layer | — | — | — |
+| 1 | LITEGLOW_STRENGTH | Strength | float slider (INTEGER) | 0..2000 | 800 | 1 |
+| 2 | LITEGLOW_RADIUS | Radius | float slider (INTEGER) | 1..50 | 10 | 2 |
+| 3 | LITEGLOW_THRESHOLD | Threshold | float slider (INTEGER) | 0..255 | 80 | 3 |
+| 4 | LITEGLOW_QUALITY | Quality | popup | Low/Medium/High | Medium(2) | 4 |
+| 5 | LITEGLOW_BLOOM_INTENSITY | Bloom Intensity | float slider (INTEGER) | 0..400 | 150 | 5 |
+| 6 | LITEGLOW_KNEE | Threshold Softness | float slider (INTEGER) | 0..100 | 10 | 6 |
+| 7 | LITEGLOW_BLEND_MODE | Blend Mode | popup | Screen/Add/Normal | Screen(1) | 7 |
+| 8 | LITEGLOW_TINT_COLOR | Tint Color | color | PF_ADD_COLOR 0..255域 | (255,255,255) | 8 |
+
+## 3. 深度対応
+
+| 深度 | PF_PixelFormat | core上の表現 |
+|---|---|---|
+| 8bpp | `PF_PixelFormat_ARGB32` | u8x4 |
+| 16bpp | `PF_PixelFormat_ARGB64` | u16x4（0..32768 = PF_MAX_CHAN16） |
+| 32bpp | `PF_PixelFormat_ARGB128` | f32x4（1.0=白） |
+
+ピクセルは premultiplied。チャネル並びは AE CPU world のメモリレイアウト
+そのまま（byte 0..3 = A,R,G,B = PF_Pixel フィールド順。リトルエンディアン
+u32 表記で BGRA）。FFI境界でスウィズル・コピーは行わない（zero-copy）。
+
+## 4. 描画経路
+
+- **CPU経路**（本IssueでRust化）: `Render` / `SmartRender(CPU)` →
+  `ProcessWorlds` → `liteglow_render_frame`（Rust core）。
+  パイプライン: BrightPass（soft knee）→ 4-pass box blur（H,V,H,V）→
+  Screen blend（tint付き）。旧カーネルコードは `LiteGlow.cpp` から削除済みで、
+  生産実装はRust側に一元化。旧実装は `ref/` に verbatim で保存
+  （`make -C ref check-extract` が baseline との一致を検証）。
+- **GPU経路**（変更なし）: `SmartRenderGPU` → DirectX 12 HLSL
+  （`LiteGlow{BrightPass,BlurH,BlurV,Blend}Kernel.hlsl`）。
+  GPU経路は本Issueの対象外。CPU実行をGPU合格に数えない。
+- **経路記録**: coreは `AcTrace`（downsample/radius/early-out等）を返し、
+  ホストは `LiteGlow_GetLastRenderPath()`（1=classic CPU, 2=smart CPU,
+  3=smart GPU）をエクスポートする。テスト・ae-a8n手順で使用。
+
+## 5. 継承する既知の旧挙動（**修正しない**。期待値変更は別Issue）
+
+これらは golden（`verify/golden/`）と contract.json の
+`known_legacy_behaviors_preserved` で固定されている。
+
+1. Quality popup は 1 基点（1=Low, 2=Medium, 3=High）だが、添字を
+   0..2 に clamp して `kQualityToDownsample` を引くため、
+   Low→ds=2、Medium→ds=2、High→ds=1。table[0]=4（Low用4倍ダウンサンプル）
+   は到達不能。
+2. `ValidateSettings` は `quality >= 3` を拒否するため、**Quality=High は
+   描画エラー（PF_Err_UNRECOGNIZED_PARAM_TYPE=514）となり何も描画しない**。
+3. ds==1（Medium/High 相当の経路）では BrightPass の iterate source が
+   出力world（クリア済み）自体のため glow が全面黒になり、出力は実質
+   入力のコピー（float往復の丸めで±1）。
+4. CPUの Blend は `blendMode` を無視し常に Screen。Add/Normal 選択時も
+   Screen の出力になる。
+5. `BlendScreen8/16` の `(A_u_char)/(A_u_short)` への cast は結果が型範囲を
+   超えると UB（x86-64では下位byteに wrap）。Rust core は同一挙動を再現
+   （`cast_u8/cast_u16`）。
+6. フィールド描画時は垂直半径を半分、PAR（0.1<par<10）は水平半径を補正。
+
+## 6. C ABI（`LiteGlowRenderFFI.h` = `core/render-core/src/abi.rs`）
+
+```
+AcStatus liteglow_render_frame(const AcParams*, const AcBuffer*,
+                               AcBuffer*, AcStatus* err);
+```
+
+- `AcStatus`: Ok=0, NullArgument=1, InvalidGeometry=2, BufferTooSmall=3,
+  UnsupportedDepth=4, Misaligned=5, Aliased=6, Overflow=7, Panic=8, Internal=9。
+- `AcBuffer`: `{ptr, {width, height, row_bytes}, depth}`。検査:
+  null / 幅高さ0 / `row_bytes < width*px` / 総サイズのoverflow /
+  ptr・行stride の深度別アライメント（8bpp:1, 16bpp:2, 32bpp:4）/ 入出力同一
+  （別名）検出 / 入出力深度一致。
+- panic は FFI 境界で `catch_unwind` により捕捉され `AcStatus_Panic`
+  （unwind させない・abort しない）。
+- グローバル可変状態・フレーム間状態共有なし。並行実行は
+  `core/render-core/tests/concurrency.rs` が検証。
+- `AcParams` は旧 kernel が消費した生値（`LiteGlowSettings` 相当）。
+  単位変換（tint 0..65535→0..1）はホスト側。`strength/2000` 等の
+  kernel内正規化は core 内部で旧実装と同一順序で実施。
+- `AcParams.trace`（null可）に `AcTrace`（選択経路の記録）を返す。
+  共通骨格に対する製品固有拡張であり、根拠は ADR-0004。
+- 未知の PF_PixelFormat は旧実装と同じく「出力に触れず成功」。
+
+## 7. 等価性検証（`verify/golden/`）
+
+- 固定入力: 上記固有条件（暗部・閾値前後・孤立輝点・半透明・HDR+NaN/Inf・
+  大半径・非正方画素・フィールド・最大strength・blendMode quirk・
+  stride余白・原点オフセット・tiny frame・early copy）× 深度 8/16/32、
+  計60エントリ。raw dump + sha256。
+- 旧実装は verbatim extract（`ref/liteglow_kernel_extracted.inc`）を
+  g++ -O2 でコンパイルした reference harness が生成。反復ばらつき 0。
+- 判定: 8/16bpp 完全一致。32bpp は有限値が事前定義許容差
+  max_abs_err ≤ 1e-6（相対）かつビット一致（実測 0）。
+  NaN の payload（符号bitを含む）は IEEE で規定されずコンパイラ依存のため
+  比較対象外（出現数は一致を検証）。実測: hdr.d32 の1画素のみ NaN 符号の
+  み相違（数値としては双方 NaN）。

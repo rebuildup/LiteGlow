@@ -19,17 +19,27 @@ run = "bunx skills add rebuildup/aude-skills --list"
 description = "Update skills to latest versions (requires skill-selection routing per AGENTS.md)"
 run = "bunx skills update -p -y"
 
-# Template for the render-core PR (Issue #4): once the core/ Rust workspace
-# is added, this runs the SDK-free local checks mirroring core.yml.
+# Issue #4: the core/ Rust workspace exists; run the SDK-free checks that
+# mirror .github/workflows/core.yml (fmt / clippy / tests debug+release).
 [tasks."test:core"]
-description = "Run SDK-free Rust core checks (fmt/clippy/test/release-test); skip until core/ lands"
+description = "Run SDK-free Rust core checks (fmt/clippy/test/release-test)"
 run = """
-if [ ! -f core/Cargo.toml ]; then echo "core/ not yet added (Issue #4); skipping"; exit 0; fi
 cd core
-cargo fmt --check
-cargo clippy --workspace -- -D warnings
+cargo fmt --all --check
+cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 cargo test --workspace --release
+"""
+
+# Reference harness integrity: verbatim extract vs baseline + golden
+# reproducibility (byte-identical regeneration). Complements test:core
+# (which already runs the Rust-side golden equivalence tests).
+[tasks."test:golden"]
+description = "Verify ref harness extract is verbatim and goldens reproduce"
+run = """
+make -C ref check-extract
+make -C ref check-headers
+make -C ref check
 """
 
 # --- macOS build/verify (external AE SDK 25.6, XcodeGen; see docs/macos-sdk.md) ---

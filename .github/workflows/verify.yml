@@ -1,0 +1,80 @@
+# Heavy verification entry points (Issue #4). workflow_dispatch only
+# (SUPERVISION.md §4: heavy benches and aexlo comparisons do not run on
+# every push). Current status of each job is NOT_RUN — see the reasons
+# inline and docs/adr/0003-verification-plan.md.
+name: verify
+
+on:
+  workflow_dispatch:
+
+jobs:
+  # NOT_RUN until AE_SDK_DOWNLOAD_TOKEN is restored: the plugin binaries
+  # (old SHA + candidate) cannot be built, so there is nothing to compare.
+  aexlo-compare:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            ext: .aex
+          - os: macos-14
+            ext: .plugin
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: "Status note"
+        run: |
+          echo "NOT_RUN prerequisite: build.yml must produce old + candidate binaries first"
+          echo "(blocked by stale AE_SDK_DOWNLOAD_TOKEN; ADR-0003)."
+      # Once binaries exist (build artifacts old/<name>.aex and cand/<name>.aex):
+      # - name: Build driver
+      #   run: cargo build --release
+      #   working-directory: verify/aexlo
+      # - name: Render + compare (all tight-stride golden cases x depths)
+      #   run: |
+      #     set -e
+      #     for case in $(python - <<'PY'
+      # ... enumerate verify/golden/manifest.json; render old + cand; compare.
+      # Failure classification per verify/aexlo/README.md (exit 3/4/5/6).
+
+  # NOT_RUN: same binary prerequisite as aexlo-compare. Criterion benches
+  # (kernel-level old-vs-new) can run on ubuntu without binaries, but the
+  # full numbers recorded for the PR come from a quiet machine; keep this
+  # dispatch-only to avoid noisy CI numbers.
+  bench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: core
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Kernel benches (Rust core vs legacy ref via FFI)
+        run: cargo bench -p render-ffi --bench kernel
+        working-directory: core
+      - name: Post-process medians/p95 into verify/bench/
+        run: |
+          python3 - <<'PY'
+          # Same post-processing as the recorded local run
+          # (verify/bench/results-*.json): medians and p95 from
+          # target/criterion/<bench>/<impl>/sample.json.
+          import json, glob, statistics, pathlib
+          rows = []
+          for est in glob.glob('core/target/criterion/*/*/sample.json'):
+              data = json.load(open(est))['samples']
+              name = pathlib.Path(est).parts[-3]
+              impl = pathlib.Path(est).parts[-2]
+              rows.append({'bench': name, 'impl': impl,
+                           'median_s': statistics.median(data),
+                           'p95_s': sorted(data)[int(0.95 * (len(data) - 1))]})
+          out = 'verify/bench/results-ci.json'
+          json.dump(rows, open(out, 'w'), indent=2)
+          print(f'wrote {out} ({len(rows)} entries)')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bench-results
+          path: verify/bench/results-ci.json

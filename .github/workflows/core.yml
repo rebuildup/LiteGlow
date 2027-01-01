@@ -1,8 +1,8 @@
 # SDK-free Rust core CI (SUPERVISION.md §4).
-# The `core/` workspace (render-core / render-ffi) is added by a later issue
-# (Issue #4). Until `core/Cargo.toml` exists the test steps skip and the
-# workflow stays green; a skip is not a pass (see docs/adr/0003-verification-plan.md).
-# Heavy benches and aexlo comparisons are workflow_dispatch only.
+# The `core/` workspace (render-core / render-ffi / ref-ffi) landed in Issue #4.
+# Steps: fmt / clippy -D warnings / tests (debug+release), golden reproducibility
+# of the reference harness, and verbatim-extract/header checks of ref/.
+# Heavy benches and aexlo comparisons are workflow_dispatch only (verify.yml).
 name: core
 
 on:
@@ -59,3 +59,16 @@ jobs:
         if: steps.guard.outputs.has_core == 'true'
         run: cargo test --workspace --release
         working-directory: core
+
+      # Reference harness: the committed goldens must reproduce byte-identically
+      # from the verbatim legacy kernel extract (SUPERVISION.md 5.3), and the
+      # extract itself must still match LiteGlow.cpp@baseline.
+      - name: Reference harness checks (extract / headers / golden reproducibility)
+        if: steps.guard.outputs.has_core == 'true'
+        run: |
+          make -C ref check-extract
+          make -C ref check-headers
+          make -C ref golden
+          git diff --exit-code --stat -- verify/golden \
+            && echo "golden: committed fixtures reproduce byte-identically" \
+            || { echo "golden DRIFT: regenerate with 'make -C ref golden'"; exit 1; }
