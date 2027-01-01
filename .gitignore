@@ -395,3 +395,8 @@ Skeleton/*
 
 # Local scratch output (house rule: temp files live under .tmp/ only)
 /.tmp/
+
+# Rust core workspace build output (Issue #4)
+core/target/
+# Reference harness binary (ref/, built by make -C ref)
+ref/ref_harness
