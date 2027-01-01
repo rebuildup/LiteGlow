@@ -17,7 +17,8 @@
 ```sh
 mise install
 mise run skills-bootstrap   # bunx skills install --frozen-lockfile（skills-lock.json から復元）
-mise run test:core           # core/ 追加後の Rust コア試験（未追加なら skip）
+mise run test:core           # Rust コア試験 (fmt/clippy/test debug+release, Issue #4 で実装済み)
+mise run test:golden         # ref harness verbatim 抽出検証 + golden 再現性
 ```
 
 ## 作業開始の流れ
