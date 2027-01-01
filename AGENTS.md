@@ -1,15 +1,56 @@
-# AGENTS.md — LiteGlow project dispatcher
+# AGENTS.md — LiteGlow dispatcher
 
-## Governance
+## 目的と境界
 
-- Top-level contract: [`constitution/CONSTITUTION.md`](constitution/CONSTITUTION.md)
-- Current Operating Model: [`organization/profiles/release-driven-solo.md`](organization/profiles/release-driven-solo.md)
-- Project/build facts: `README.md`, source, project files, and accepted project docs
+- AE effect plugin「LiteGlow」（glow 描画）。対象: Win + Mac、AE SDK **25.6**。
+  （SDK 26.5 は許諾済み入手経路に存在しないため不使用。詳細は `docs/adr/0003-verification-plan.md`）
+- この文書は短い dispatcher。判断の詳細は constitution・profile・ADR へ。
 
-## Working rules
+## 正本
 
-- Treat After Effects SDK, host version, Visual Studio/Xcode configuration, and generated plugin binaries as explicit environment/artifact identities.
-- Do not infer current Adobe SDK behavior from memory when a version-sensitive change matters.
-- Preserve unrelated SDK checkout and host state; do not use destructive cleanup outside repository-owned paths.
-- Source-only checks do not prove host behavior. Record host verification separately against the tested candidate.
-- Durable work/dependency state belongs in GitHub Issues when available; review/integration evidence belongs in Pull Requests.
+- 正本は GitHub。released state = 既定ブランチ `master`。
+- active release branch: `release-1-1-0`（現行 PiPL version MAJOR=1 MINOR=0 → 次minor 1.1.0。根拠: `docs/adr/0001-aude-skills-adoption.md`）。
+- Issue = durable scope / acceptance / dependency state。PR = review / integration evidence。
+
+## bootstrap
+
+```sh
+mise install
+mise run skills-bootstrap   # bunx skills add ×2 (skills-lock.json の pin に従う)
+mise run test:core           # core/ 追加後の Rust コア試験（未追加なら skip）
+```
+
+## 作業開始の流れ
+
+1. Issue番号のみの branch（`1`, `4`, `6`...）を作成
+2. meaningful commit（`<prefix>: <title>` 英語）→ push → PR（向き先: release branch）
+3. 証跡（SHA・コマンド・結果・NOT_RUN理由）を PR本文と Issue コメントへ
+
+## 検証の境界
+
+- 実AE検証は ae-a8n 経由のみ認定。未認定経路・fallback は禁止。NOT_RUN は成功扱いしない。
+- 本環境は Linux x86_64（AE/win/mac ホストなし）。実SDK compile は CI または macOS ホストのみ。
+- aexlo は CI (win/mac) で実行。入口は `verify/`。
+
+## Skill routing
+
+- aude-skills 版確認・更新 → `skill-selection`
+- 判断返し（判断の依頼先に迷う）→ `engineering-decisions`
+- 文章を残す前に → `writing-discipline`
+- コード変更前に → `code-naming` + `system-quality`
+
+## 能力別担当表
+
+| Skill | 使う場面 | 手動起動 |
+|---|---|---|
+| code-naming | naming・構造変更前の規約確認 | `.agents/skills/code-naming/SKILL.md` |
+| system-quality | 設計変更の品質影響評価 | `.agents/skills/system-quality/SKILL.md` |
+| github-delivery | Issue/PR/CI の手順 | `.agents/skills/github-delivery/SKILL.md` |
+| engineering-decisions | 監督への判断返し・分岐の記録 | `.agents/skills/engineering-decisions/SKILL.md` |
+| correctness-assurance | 検証計画・受入の立案 | `.agents/skills/correctness-assurance/SKILL.md` |
+| quality-gate | PR land 条件の確認 | `.agents/skills/quality-gate/SKILL.md` |
+| agent-recovery | 中断・失敗からの復旧 | `.agents/skills/agent-recovery/SKILL.md` |
+| debug-execution | 実行失敗の切り分け | `.agents/skills/debug-execution/SKILL.md` |
+| onboarding | このrepoの最初の説明 | `.agents/skills/onboarding/SKILL.md` |
+| skill-selection | aude-skills の版確認・更新 | `.agents/skills/skill-selection/SKILL.md` |
+| writing-discipline | Issue/PR/ADR 等の執筆前 | `.agents/skills/writing-discipline/SKILL.md` |
