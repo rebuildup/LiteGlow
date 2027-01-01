@@ -8,7 +8,10 @@
 #   make -C ref determinism   run the harness and require repeat jitter == 0
 
 CXX ?= g++
-CXXFLAGS ?= -O2 -std=c++17 -Wall -Wextra
+# -ffp-contract=off is the reference contract: GCC's default contraction
+# differs per platform (sep_color CI evidence), so the harness pins
+# non-contracted IEEE semantics (SUPERVISION cross-cutting ruling).
+CXXFLAGS ?= -O2 -std=c++17 -Wall -Wextra -ffp-contract=off
 REPO_ROOT := $(dir $(abspath $(lastword $(MAKEFILE_LIST))))..
 GOLDEN_DIR ?= $(REPO_ROOT)/verify/golden
 # Comparison baseline recorded in Issue #4 ("調査時点の master").

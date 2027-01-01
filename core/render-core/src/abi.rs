@@ -1,10 +1,10 @@
 //! C ABI types and buffer validation (SUPERVISION.md 5.2).
 //!
-//! Channel order: buffers are AE CPU worlds passed through unchanged — byte
-//! offsets 0..3 are alpha/red/green/blue (`PF_Pixel8/16/Float` field order).
-//! Read as a little-endian u32 this is `0xBBGGRRAA`, i.e. the "BGRA" u8x4 /
-//! u16x4 / f32x4 notation used by the supervision contract. No swizzling at
-//! the boundary. Pixels are premultiplied.
+//! Channels: logically 4 premultiplied channels (alpha, red, green, blue).
+//! The physical memory order is AE-native and passed through unchanged —
+//! byte offsets 0..3 are alpha/red/green/blue (`PF_Pixel8/16/Float` field
+//! order). No swizzling at the boundary; outputs are bit-compatible with the
+//! legacy kernel (see docs/spec/render-core-contract.md).
 //!
 //! The C-side mirror of every type here is `LiteGlowRenderFFI.h` (pinned by
 //! static_asserts there and by tests/contract.rs here).
@@ -34,8 +34,8 @@ pub struct AcGeometry {
 pub struct AcBuffer {
     pub ptr: *mut u8,
     pub geom: AcGeometry,
-    /// 8: BGRA u8x4 (premultiplied), 16: BGRA u16x4 (AE 0..32768 scale),
-    /// 32: BGRA f32x4. See the module docs for the exact byte order.
+    /// 8: u8x4, 16: u16x4 (AE 0..32768 scale), 32: f32x4 — 4 premultiplied
+    /// channels in AE-native physical order (see module docs).
     pub depth: u8,
 }
 

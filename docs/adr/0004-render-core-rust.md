@@ -43,6 +43,11 @@ Rust ライブラリ（`core/render-core`）として再実装し、C ABI
      （`liteglow_render_frame_panic_probe` で試験）。
    - 出力互換: 旧実装を verbatim 参照ハーネス（`ref/`）として保存し、
      golden（60エントリ）でビット互換を固定（詳細は契約書§7）。
+     参照harnessは -ffp-contract=off 固定（非縮約が参照契約。GCC既定の
+     縮約はプラットフォーム依存で、旧カーネル自身の32bpp出力を変え得る
+     ため、プラットフォーム横断のbit一致は旧実装の性質として保証外）。
+     チャネルは論理4ch premultiplied・物理AEネイティブ順（PF_Pixel =
+     ARGB byte順）のパススルー（swizzle禁止）。
    - 再現ビルド: cargo + rustup stable で win/mac/x64, arm64 を
      クロスビルド可能。配布は従来通り .aex/.plugin に staticlib リンク。
 

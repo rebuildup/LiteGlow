@@ -46,9 +46,11 @@
 | 16bpp | `PF_PixelFormat_ARGB64` | u16x4（0..32768 = PF_MAX_CHAN16） |
 | 32bpp | `PF_PixelFormat_ARGB128` | f32x4（1.0=白） |
 
-ピクセルは premultiplied。チャネル並びは AE CPU world のメモリレイアウト
-そのまま（byte 0..3 = A,R,G,B = PF_Pixel フィールド順。リトルエンディアン
-u32 表記で BGRA）。FFI境界でスウィズル・コピーは行わない（zero-copy）。
+チャネルは「論理4ch premultiplied」。物理メモリ順は AE ネイティブ
+（`PF_Pixel` = {alpha, red, green, blue} = ARGB byte順）をそのまま渡す。
+FFI境界でスウィズル・変換・コピーは行わない（zero-copy・bit互換）。
+（ SUPERVISION初版の「BGRA」表記は廃止。本実装は最初からAEネイティブ順
+パススルーであり、swizzle前提の箇所はない。）
 
 ## 4. 描画経路
 
@@ -117,7 +119,13 @@ AcStatus liteglow_render_frame(const AcParams*, const AcBuffer*,
   stride余白・原点オフセット・tiny frame・early copy）× 深度 8/16/32、
   計60エントリ。raw dump + sha256。
 - 旧実装は verbatim extract（`ref/liteglow_kernel_extracted.inc`）を
-  g++ -O2 でコンパイルした reference harness が生成。反復ばらつき 0。
+  g++ -O2 **-ffp-contract=off 固定**（非縮約を参照契約とする。GCCの既定の
+  縮約挙動はプラットフォームで異なるため。sep_color のCI実証で旧カーネル
+  自身の32bpp出力がFMA縮約で変化することが確認済み）でコンパイルした
+  reference harness が生成。反復ばらつき 0。
+  **プラットフォーム横断のbit一致は旧実装の性質として保証外**
+  （FMA縮約の有無で旧カーネル自身の32bpp出力が変わり得るため、
+  goldenのbit一致は同一ビルド設定の参照harnessに対する保証である）。
 - 判定: 8/16bpp 完全一致。32bpp は有限値が事前定義許容差
   max_abs_err ≤ 1e-6（相対）かつビット一致（実測 0）。
   NaN の payload（符号bitを含む）は IEEE で規定されずコンパイラ依存のため

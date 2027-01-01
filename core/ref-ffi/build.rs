@@ -10,6 +10,7 @@ fn main() {
     build
         .cpp(true)
         .std("c++17")
+        .flag("-ffp-contract=off")
         .opt_level(2)
         .debug(false)
         .warnings(false)

@@ -8,16 +8,16 @@
 // The Rust side (core/render-core/src/abi.rs) must stay layout-identical;
 // sizes are pinned by static_asserts below and by tests/contract.rs.
 //
-// Channel order: buffers are AE CPU worlds passed through unchanged.
-// Byte offsets 0..3 are alpha, red, green, blue (AE PF_Pixel8/16/Float field
-// order). Read as a little-endian u32 this is 0xBBGGRRAA, i.e. the "BGRA"
-// notation used by SUPERVISION.md 5.2. No swizzling happens at the boundary.
-// Pixels are premultiplied, straight from the host world.
+// Channels: logically 4 premultiplied channels (alpha, red, green, blue).
+// Physically the AE-native PF_Pixel memory order is passed through
+// unchanged: byte offsets 0..3 are alpha, red, green, blue (PF_Pixel8/16/
+// PF_PixelFloat field order = ARGB bytes). No swizzling happens at the
+// boundary; outputs are bit-compatible with the legacy kernel.
 //
 // Depth codes:
-//   8  -> 4 bytes/px  (u8 per channel, 0..255)        == PF_PixelFormat_ARGB32
-//   16 -> 8 bytes/px  (u16 per channel, 0..32768)     == PF_PixelFormat_ARGB64
-//   32 -> 16 bytes/px (f32 per channel, 1.0 == white) == PF_PixelFormat_ARGB128
+// Depth 8:  4 bytes/px  u8 per channel (0..255)          == PF_PixelFormat_ARGB32
+// Depth 16: 8 bytes/px  u16 per channel (0..32768)       == PF_PixelFormat_ARGB64
+// Depth 32: 16 bytes/px f32 per channel (1.0 == white)    == PF_PixelFormat_ARGB128
 
 #ifndef LITEGLOW_RENDER_FFI_H
 #define LITEGLOW_RENDER_FFI_H

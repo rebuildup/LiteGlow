@@ -104,8 +104,8 @@ pub(crate) fn luma_f(r: f32, g: f32, b: f32) -> f32 {
     0.2126 * r + 0.7152 * g + 0.0722 * b
 }
 
-/// Channel byte offsets within one pixel: 0..3 = A, R, G, B (AE field order;
-/// as a little-endian u32 this reads "BGRA").
+/// Channel byte offsets within one pixel: 0..3 = A, R, G, B (AE-native
+/// PF_Pixel field order; logical 4ch premultiplied, no swizzle).
 pub(crate) const CH_A: usize = 0;
 pub(crate) const CH_R: usize = 1;
 pub(crate) const CH_G: usize = 2;

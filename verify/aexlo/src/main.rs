@@ -144,13 +144,13 @@ fn render_with_aexlo(
 
     match depth {
         8 => {
-            fx.set_input_layer(Layer::from_bgra8_bytes(width, height, input));
+            fx.set_input_layer(Layer::from_argb8_bytes(width, height, input));
         }
         16 => {
-            fx.set_input_layer(Layer::from_bgra16_bytes(width, height, input));
+            fx.set_input_layer(Layer::from_argb16_bytes(width, height, input));
         }
         _ => {
-            fx.set_input_layer(Layer::from_bgra128_bytes(width, height, input));
+            fx.set_input_layer(Layer::from_argb128_bytes(width, height, input));
         }
     }
     fx.set_time(Time::frame(0, 30));
