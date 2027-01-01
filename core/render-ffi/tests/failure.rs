@@ -73,7 +73,7 @@ fn call(
 
 #[test]
 fn null_params_is_rejected() {
-    let (_, _, in_ac, out_ac) = buffers(8, 4, 8, 32, 32);
+    let (_in_buf, _out_buf, in_ac, out_ac) = buffers(8, 4, 8, 32, 32);
     let (st, err) = call(ptr::null(), &in_ac, &mut { out_ac });
     assert_eq!(st, AcStatus::NullArgument);
     assert_eq!(err, st, "err out-param must mirror the return value");
@@ -82,7 +82,7 @@ fn null_params_is_rejected() {
 #[test]
 fn null_input_is_rejected() {
     let params = base_params(ptr::null_mut());
-    let (_, _, _, mut out_ac) = buffers(8, 4, 8, 32, 32);
+    let (_in_buf, _out_buf, _in_ac, mut out_ac) = buffers(8, 4, 8, 32, 32);
     let (st, err) = call(&params, ptr::null(), &mut out_ac);
     assert_eq!((st, err), (AcStatus::NullArgument, AcStatus::NullArgument));
 }
@@ -90,7 +90,7 @@ fn null_input_is_rejected() {
 #[test]
 fn null_output_is_rejected() {
     let params = base_params(ptr::null_mut());
-    let (_, _, in_ac, _) = buffers(8, 4, 8, 32, 32);
+    let (_in_buf, _out_buf, in_ac, _out_ac) = buffers(8, 4, 8, 32, 32);
     let (st, err) = call(&params, &in_ac, ptr::null_mut());
     assert_eq!((st, err), (AcStatus::NullArgument, AcStatus::NullArgument));
 }
@@ -98,7 +98,7 @@ fn null_output_is_rejected() {
 #[test]
 fn null_err_pointer_is_accepted() {
     let params = base_params(ptr::null_mut());
-    let (_, _, in_ac, mut out_ac) = buffers(8, 4, 8, 32, 32);
+    let (_in_buf, _out_buf, in_ac, mut out_ac) = buffers(8, 4, 8, 32, 32);
     // SAFETY: valid pointers; null err is allowed by the contract.
     let st =
         unsafe { render_ffi::liteglow_render_frame(&params, &in_ac, &mut out_ac, ptr::null_mut()) };
@@ -108,7 +108,7 @@ fn null_err_pointer_is_accepted() {
 #[test]
 fn short_buffer_is_rejected_without_touching_output() {
     let params = base_params(ptr::null_mut());
-    let (_, _, in_ac, out_ac) = buffers(8, 4, 8, 32, 32);
+    let (_in_buf, _out_buf, in_ac, out_ac) = buffers(8, 4, 8, 32, 32);
     let mut bad = AcBuffer {
         ptr: out_ac.ptr,
         geom: AcGeometry {
@@ -223,7 +223,7 @@ fn injected_panic_is_contained_at_the_boundary() {
     // The process is still alive and further renders work — proof the
     // boundary did not abort.
     let params = base_params(ptr::null_mut());
-    let (_, _, in_ac, mut out_ac) = buffers(8, 4, 8, 32, 32);
+    let (_in_buf, _out_buf, in_ac, mut out_ac) = buffers(8, 4, 8, 32, 32);
     let (st, err) = call(&params, &in_ac, &mut out_ac);
     assert_eq!((st, err), (AcStatus::Ok, AcStatus::Ok));
 }
