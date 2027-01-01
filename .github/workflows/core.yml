@@ -1,0 +1,61 @@
+# SDK-free Rust core CI (SUPERVISION.md §4).
+# The `core/` workspace (render-core / render-ffi) is added by a later issue
+# (Issue #4). Until `core/Cargo.toml` exists the test steps skip and the
+# workflow stays green; a skip is not a pass (see docs/adr/0003-verification-plan.md).
+# Heavy benches and aexlo comparisons are workflow_dispatch only.
+name: core
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  core:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: "Guard: detect Rust core workspace"
+        id: guard
+        run: |
+          if [ -f core/Cargo.toml ]; then
+            echo "has_core=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_core=false" >> "$GITHUB_OUTPUT"
+            echo "core/ not yet added (Issue #4); skipping core test steps"
+          fi
+
+      - name: Install Rust stable
+        if: steps.guard.outputs.has_core == 'true'
+        run: rustup default stable
+        # (plain `rustup default stable` per SUPERVISION.md §1.3)
+
+      - name: Install rustfmt and clippy
+        if: steps.guard.outputs.has_core == 'true'
+        run: rustup component add rustfmt clippy
+
+      - uses: Swatinem/rust-cache@v2
+        if: steps.guard.outputs.has_core == 'true'
+        with:
+          workspaces: core
+
+      - name: Format check
+        if: steps.guard.outputs.has_core == 'true'
+        run: cargo fmt --all --check
+        working-directory: core
+
+      - name: Clippy
+        if: steps.guard.outputs.has_core == 'true'
+        run: cargo clippy --workspace --all-targets -- -D warnings
+        working-directory: core
+
+      - name: Tests (debug)
+        if: steps.guard.outputs.has_core == 'true'
+        run: cargo test --workspace
+        working-directory: core
+
+      - name: Tests (release)
+        if: steps.guard.outputs.has_core == 'true'
+        run: cargo test --workspace --release
+        working-directory: core
