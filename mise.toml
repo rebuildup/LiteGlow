@@ -8,11 +8,8 @@
 bun = "1.4.5"
 
 [tasks.skills-bootstrap]
-description = "Install the skills pinned in skills-lock.json (aude-skills v0.21.0 + writing-discipline)"
-run = """
-bunx skills add rebuildup/aude-skills --skill code-naming system-quality github-delivery engineering-decisions correctness-assurance quality-gate agent-recovery debug-execution onboarding skill-selection --gitignore -y
-bunx skills add rebuildup/writing-skills --skill writing-discipline --gitignore -y
-"""
+description = "Restore the skills pinned in skills-lock.json (frozen; aude-skills v0.21.0 + writing-discipline)"
+run = "bunx skills install --frozen-lockfile"
 
 [tasks.skills-list]
 description = "List skills available from the pinned sources"

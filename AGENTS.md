@@ -16,7 +16,7 @@
 
 ```sh
 mise install
-mise run skills-bootstrap   # bunx skills add ×2 (skills-lock.json の pin に従う)
+mise run skills-bootstrap   # bunx skills install --frozen-lockfile（skills-lock.json から復元）
 mise run test:core           # core/ 追加後の Rust コア試験（未追加なら skip）
 ```
 
@@ -25,6 +25,7 @@ mise run test:core           # core/ 追加後の Rust コア試験（未追加�
 1. Issue番号のみの branch（`1`, `4`, `6`...）を作成
 2. meaningful commit（`<prefix>: <title>` 英語）→ push → PR（向き先: release branch）
 3. 証跡（SHA・コマンド・結果・NOT_RUN理由）を PR本文と Issue コメントへ
+4. 一時出力は `.tmp/` 配下のみ。text search は `rg`。（SUPERVISION §3 house rule の転記）
 
 ## 検証の境界
 
