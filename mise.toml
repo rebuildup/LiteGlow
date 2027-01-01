@@ -24,7 +24,7 @@ run = "bunx skills update -p -y"
 
 # Template for later issues (#4/#6): once the core/ Rust workspace is added,
 # this runs the SDK-free local tests (fmt/clippy golden/contract/concurrency).
-[tasks.test:core]
+[tasks."test:core"]
 description = "Run SDK-free Rust core tests (skips until core/ is added by Issue #4)"
 run = """
 if [ ! -f core/Cargo.toml ]; then echo "core/ not yet added (Issue #4); skipping"; exit 0; fi
