@@ -108,10 +108,26 @@ jobs:
         run: |
           set -e
           cd core
-          BIN=$(find target/release/deps -maxdepth 1 -type f -name 'kernel-*' ! -name '*.d' | head -1)
+          # cargo (1.101) places the bench executable under
+          # target/release/build/<pkg>/<hash>/out/, NOT target/release/deps/,
+          # so ask cargo itself instead of guessing the path (the first
+          # dispatch run found no binary and silently measured nothing).
+          BIN=$(cargo bench -p render-ffi --bench kernel --no-run --message-format=json 2>/dev/null \
+            | python3 -c 'import json, sys
+          for line in sys.stdin:
+              m = json.loads(line)
+              if m.get("reason") == "compiler-artifact" and "bench" in m["target"]["kind"] and m.get("executable"):
+                  print(m["executable"])
+                  break')
+          if [ -z "$BIN" ] || [ ! -x "$BIN" ]; then
+            echo "bench executable not found" >&2
+            exit 1
+          fi
           echo "bench binary: $BIN"
           mkdir -p ../.tmp
           : > ../.tmp/peakmem.txt
+          # Same measurement profile as the local run recorded in ADR-0005:
+          # warmup 1s, measurement 3s, sample_size 10.
           for g in \
             kernel_1080p_d8_light kernel_1080p_d8_heavy \
             kernel_1080p_d32_light kernel_1080p_d32_heavy \
@@ -119,8 +135,14 @@ jobs:
             kernel_4k_d32_light kernel_4k_d32_heavy \
             kernel_1080p_d8_radius5 kernel_1080p_d8_radius10 kernel_1080p_d8_radius24; do
             echo "=== $g"
-            /usr/bin/time -v "$BIN" "$g" > "../.tmp/bench-$g.out" 2> "../.tmp/bench-$g.time" || true
+            /usr/bin/time -v "$BIN" "$g" --warm-up-time 1 --measurement-time 3 --sample-size 10 \
+              > "../.tmp/bench-$g.out" 2> "../.tmp/bench-$g.time"
             peak_kb=$(grep -oE 'Maximum resident set size \(kbytes\): [0-9]+' "../.tmp/bench-$g.time" | grep -oE '[0-9]+')
+            if [ -z "$peak_kb" ]; then
+              echo "no peak RSS recorded for $g (bench did not run?)" >&2
+              tail -20 "../.tmp/bench-$g.time" >&2 || true
+              exit 1
+            fi
             echo "$g peak_rss_kb=$peak_kb" >> ../.tmp/peakmem.txt
           done
           cat ../.tmp/peakmem.txt

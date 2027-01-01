@@ -120,6 +120,11 @@ def main() -> int:
         "benches": summary,
     }
     out.write_text(json.dumps(doc, indent=2) + "\n")
+    if not summary:
+        # A bench job that produced no criterion samples must fail loudly
+        # (the first CI dispatch "succeeded" while measuring nothing).
+        print("no criterion results found under", crit, file=sys.stderr)
+        return 1
     print(f"wrote {out} ({len(summary)} bench groups)")
     for e in summary:
         if "improvement_pct" in e:
