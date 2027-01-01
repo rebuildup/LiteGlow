@@ -135,7 +135,10 @@ jobs:
             kernel_4k_d32_light kernel_4k_d32_heavy \
             kernel_1080p_d8_radius5 kernel_1080p_d8_radius10 kernel_1080p_d8_radius24; do
             echo "=== $g"
-            /usr/bin/time -v "$BIN" "$g" --warm-up-time 1 --measurement-time 3 --sample-size 10 \
+            # --bench is required: without it criterion defaults to test
+            # mode (one smoke pass, no sample.json), which is what
+            # `cargo bench` passes implicitly.
+            /usr/bin/time -v "$BIN" --bench "$g" --warm-up-time 1 --measurement-time 3 --sample-size 10 \
               > "../.tmp/bench-$g.out" 2> "../.tmp/bench-$g.time"
             peak_kb=$(grep -oE 'Maximum resident set size \(kbytes\): [0-9]+' "../.tmp/bench-$g.time" | grep -oE '[0-9]+')
             if [ -z "$peak_kb" ]; then
