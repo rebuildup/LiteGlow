@@ -37,7 +37,7 @@
 - 入口: `verify/aexlo/`（Issue #6 でドライバ実装）。
   旧SHA版と候補版の `.aex`/`.plugin` を別プロセスでロードし同一入力描画を比較。
 - 対象: 8/16/32bpc・余白stride・異原点・透過の固定入力。差分はraw dump主義。
-- 実行環境: CI（windows-latest / macos-14 arm64）のみ。`workflow_dispatch`。
+- 実行環境: CI（windows-latest / macos-26 arm64）のみ。`workflow_dispatch`。
 - 失敗分類: 未実装suite / stub / timeout を区別して報告する。
 - **現在は NOT_RUN**: 実バイナリビルドに SDK が必要で、token失効により
   CIでSDK取得不可（前提2）。token更新後にCI実施。本環境では実行不可。
@@ -70,3 +70,12 @@
 旧PR #3 のうち採用した修正（PiPL version整合・CPU fallback guard）は本環境で
 compile検証不可のため、**「レビュー済み・未compile検証」**として独立コミットで
 折り込み、このADRとPR本文に明記する。compile検証はtoken更新後のbuild.yml CIで行う。
+## runner 移行記録（macos-14 → macos-26）
+
+- GitHub Actions の `macos-14` runner label は **2026-11-02 に retire 済み**。
+  `build.yml` は `macos-26`（arm64）+ Xcode **26.6** pin に移行済み
+  （移行commit: `3c8925b8be1d6c24ac9e0b63ea829dc4a81009a7`）。
+- 情報源（2027-01-01 確認）:
+  - https://github.com/actions/runner-images/issues/13518
+  - https://github.com/actions/runner-images/issues/15456
+- 本ADR・AGENTS.md・verify/README.md の runner 表記も `macos-26` に統一した。
