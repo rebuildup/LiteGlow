@@ -400,3 +400,5 @@ Skeleton/*
 core/target/
 # Reference harness binary (ref/, built by make -C ref)
 ref/ref_harness
+# Universal Rust core artifact built by the Mac pre-build script (lipo output)
+core/build/

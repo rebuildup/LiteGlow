@@ -28,6 +28,10 @@ enum ContentId {
     CONTENT_SEMI = 4,
     CONTENT_HDR = 5,
     CONTENT_ASYM = 6,
+    // Wide bright area (counter-example for the legacy cast wrap): with
+    // strength=2000 the screen blend exceeds 1.0 and the legacy
+    // (A_u_char)/(A_u_short) casts wrap (UB, stable on x86-64).
+    CONTENT_WRAP = 7,
 };
 
 struct CaseSpec {
@@ -114,6 +118,22 @@ Rgba ContentPixel(int content, int x, int y, int w, int h, int idx) {
         if (y == h - 1) { r = 255.0 * 4.0; g = 255.0 * 4.0; b = 255.0 * 4.0; }
         if (y == 0) { r = 3.0; g = 5.0; b = 1.0; }
         return Rgba{255.0, r, g, b};
+    }
+    case CONTENT_WRAP: {
+        // Almost the whole frame above the threshold so the blurred glow
+        // saturates; a mid band (128) probes the screen==1.0 boundary, and
+        // sparse pure-black pixels extend the d8 wrap coverage to dark
+        // inputs (screen(0, ~1.8) * 255 wraps far below 255). The 16bpp cast
+        // wrap is UNREACHABLE by construction in this pipeline (glow <= 1.0
+        // after the MIN clamp, strength term <= 2.0, so screen <= 2.0 and
+        // equality needs ir==0 with glow==1.0, which the blur of a dark
+        // pixel cannot produce) — documented in tests/golden.rs and the
+        // spec; the 8bpp wrap and the 32bpp hard clamp are what this case
+        // pins.
+        if (y == h / 2 && x % 7 < 3) return Rgba{255.0, 128.0, 128.0, 128.0};
+        if (x % 11 == 5 && y != h / 2) return Rgba{255.0, 0.0, 0.0, 0.0};
+        double v = 232.0 + 20.0 * x / (double)(w - 1);
+        return Rgba{255.0, v, v * 0.98, v * 0.96};
     }
     case CONTENT_ASYM: {
         // Pure-channel patches at varying intensity — luma coefficients and
@@ -233,6 +253,15 @@ std::vector<CaseSpec> BuildCases() {
     { auto c = base("early_copy", CONTENT_MIXED); c.strength = 0; v.push_back(c); }
     { auto c = base("tiny_frame", CONTENT_MIXED); c.width = 5; c.height = 3; v.push_back(c); }
     { auto c = base("default_quality_medium", CONTENT_MIXED); c.quality = 2; v.push_back(c); }
+    // M6 (review): wide bright area + max strength forces the legacy cast
+    // wrap. bloom_intensity=400 as well so the wrap occurs at BOTH 8bpp
+    // (screen*255 > 255) and 16bpp (screen*32768 > 65535); with the default
+    // 150 the 16bpp cast stays under the u16 wrap threshold.
+    // Pinned by tests/golden.rs wrap_cast_pins_legacy_cast_wrap.
+    { auto c = base("wrap_cast", CONTENT_WRAP); c.strength = 2000; c.bloom_intensity = 400; v.push_back(c); }
+    // m6 (review): popup value 0 passes ValidateSettings and selects the
+    // otherwise unreachable kQualityToDownsample[0] = 4x downsample.
+    { auto c = base("quality_zero_ds4", CONTENT_MIXED); c.quality = 0; v.push_back(c); }
     // NOTE: popup High (quality == 3) is intentionally NOT a golden case: the
     // legacy host-side ValidateSettings() rejects it outright
     // (quality >= QUALITY_NUM_CHOICES => PF_Err_UNRECOGNIZED_PARAM_TYPE 514),

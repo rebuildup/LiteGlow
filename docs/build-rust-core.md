@@ -1,69 +1,89 @@
-# Rust 描画コアのビルド・リンク手順（Issue #4）
+# Rust 描画コアのビルド・リンク手順（Win / Mac）
 
-LiteGlow の CPU 描画パイプライン（BrightPass → 4-pass Blur → Blend）は
-Rust 実装（`core/`）に移行済み。ホスト層（`LiteGlow.cpp`）は C ABI
-（`LiteGlowRenderFFI.h`）経由で `liteglow_render_frame` を呼び出す。
-本環境（Linux x86_64・AE SDK なし）では実SDK compile ができないため、
-本ドキュメントとビルド定義の変更は **「レビュー済み・未compile検証」**。
-compile検証は SDK token 更新後の `build.yml` CI（win/mac）で行う。
+- Status: Accepted（Issue #4）
+- 重要: 本環境（Linux x86_64・AE SDK無し）では **実SDKでのC++ compile検証は実施
+  できない**。本ドキュメントと Win/Mac ビルド定義の変更は **「レビュー済み・
+  未compile検証」** とする（ADR-0003 §NOT_RUN）。token更新後のCI compile検証で
+  確定させる。
+- Rust側（`core/` workspace）は SDK 不要で `cargo fmt/clippy/test` 全greenを
+  本ブランチで実施済み（PR本文の証跡参照）。
 
-## 前提
+## 構成
 
-- `cargo`（Rust stable）が PATH 上にあること。
-- ワークスペース: `core/Cargo.toml`（members: render-core / render-ffi / ref-ffi）。
-- 出力物: `core/target/release/` の staticlib
-  - Windows: `render_ffi.lib`（`cargo build --release` が `render-ffi` の
-    `crate-type = ["cdylib","staticlib","rlib"]` から生成）
-  - macOS: `librender_ffi.a`
+| 層 | 場所 | 内容 |
+|---|---|---|
+| 純粋コア | `core/render-core` | BrightPass/Blur/Blend カーネル。AE型に非依存 |
+| C ABI | `core/render-ffi` | `liteglow_render_frame`。staticlib `render_ffi`。バッファ検査・catch_unwind・AcStatus |
+| 参照harness | `ref/` + `core/ref-ffi` | 旧カーネルのverbatim抽出（cc -ffp-contract=off -O2）。bench・golden用で製品にはリンクしない |
+| ホスト層 | `LiteGlow.cpp` + `LiteGlowRenderFFI.h` | SDK呼出・world寿命・パラメータ単位変換・深度マップを残し、描画をFFIへ委譲 |
 
-## 共通のビルド
+## Windows（`Win/LiteGlow.vcxproj`）
 
-```sh
-cargo build --release --manifest-path core/Cargo.toml
-```
+1. **PreBuildEvent**（全構成に追加済み）:
+   ```
+   cargo build --release --manifest-path ..\core\Cargo.toml
+   ```
+   → `core\target\release\render_ffi.lib` を生成。
+2. **Link**: `AdditionalDependencies` に `render_ffi.lib`、
+   `AdditionalLibraryDirectories` に `..\core\target\release` を追加済み。
+3. 手動ビルド:
+   ```powershell
+   cargo build --release --manifest-path core\Cargo.toml
+   msbuild Win\LiteGlow.sln /p:Configuration=Release /p:Platform=x64
+   ```
+4. リンク時に未解決シンボル（`__std_*` 等の CRT 関数）が出た場合は
+   `cargo build --release -p render-ffi -- --print native-static-libs` の出力に
+   従って追加のシステムlibを `AdditionalDependencies` に足すこと
+   （実compile検証時に確定させる項目として記録）。
 
-深度（8/16/32bpp）は単一バイナリで処理するため、設定によらず1回のビルドでよい。
+### Windows ARM64（手順の明記。本PRでは PiPL/構成は変更しない）
 
-## Windows（Win/LiteGlow.vcxproj）
+現行PiPLは `CodeWin64X86` のみを登録しており、本PRは既存契約を変更しない。
+ARM64 対応を追加する場合は次の手順で行う（別IssueでPiPL変更とセットにする）:
 
-- `PreBuildEvent` で `cargo build --release --manifest-path ..\core\Cargo.toml`
-  を実行（プロジェクトからの相対パス。MSBuildはプロジェクト格納フォルダ基準）。
-- リンカ入力: `AdditionalDependencies` に `render_ffi.lib` を追加。
-- ライブラリ検索パス: `AdditionalLibraryDirectories` に `..\core\target\release`
-  を追加。
-- 手動ビルドする場合:
-  ```powershell
-  cargo build --release --manifest-path core\Cargo.toml
-  msbuild Win\LiteGlow.sln /p:Configuration=Release /p:Platform=x64
-  ```
+1. `rustup target add aarch64-pc-windows-msvc`
+2. `cargo build --release -p render-ffi --target aarch64-pc-windows-msvc`
+   → `core\target\aarch64-pc-windows-msvc\release\render_ffi.lib`
+3. vcxproj に `ARM64` プラットフォーム構成を追加し、
+   `AdditionalLibraryDirectories` を `..\core\target\aarch64-pc-windows-msvc\release`
+   に向ける（構成ごとの lib パス分離）。
+4. PiPL に ARM64 用 code resource（`CodeWin64ARM64` 相当）を追加する。
 
-## macOS（Mac/LiteGlow.xcodeproj/project.pbxproj）
+## macOS（`project.yml` / XcodeGen、レガシー `Mac/LiteGlow.xcodeproj` は鏡像）
 
-- ターゲット `LiteGlow` の先頭に shell script build phase
-  `Build Rust Render Core`（`cargo build --release --manifest-path
-  "$(PROJECT_DIR)/../core/Cargo.toml"`）を追加。
-- Debug/Release 両設定の `OTHER_LDFLAGS` に
-  `$(PROJECT_DIR)/../core/target/release/librender_ffi.a` を追加。
-- 手動ビルドする場合:
-  ```sh
-  cargo build --release --manifest-path core/Cargo.toml
-  xcodebuild -project Mac/LiteGlow.xcodeproj -target LiteGlow -configuration Release build
-  ```
-- 注意: Rust staticlib は libc++ と共存可能だが、`DEAD_CODE_STRIPPING=YES`
-  の影響でシンボルが落とされないよう、必要に応じて
-  `-Wl,-force_load,.../librender_ffi.a` への切り替えを検討する
-  （未compile検証のため、最初のCIビルドで確認する）。
+旧プロジェクトは universal（`ARCHS: "arm64 x86_64"`）のため、Rust staticlib も
+双arch をビルドして `lipo` で universal 化する:
+
+1. **preBuildScripts**（`LiteGlow` target に追加済み）:
+   ```sh
+   set -e
+   cd "$SRCROOT/core"
+   cargo build --release -p render-ffi --target aarch64-apple-darwin
+   cargo build --release -p render-ffi --target x86_64-apple-darwin
+   mkdir -p build/core
+   lipo -create \
+     target/aarch64-apple-darwin/release/librender_ffi.a \
+     target/x86_64-apple-darwin/release/librender_ffi.a \
+     -output build/core/librender_ffi.a
+   ```
+2. **OTHER_LDFLAGS** に `$(SRCROOT)/core/build/core/librender_ffi.a` を追加済み。
+3. 要件: `rustup target add aarch64-apple-darwin x86_64-apple-darwin`。
+4. 生成物 `core/build/`・`core/target/` は `.gitignore` 済み。
+5. XcodeGen 出力は source of truth ではない。`project.yml` を変更したら
+   `scripts/ae-macos.sh generate`（xcodegen）で `.xcodeproj` を再生成すること。
+   レガシー `Mac/LiteGlow.xcodeproj` にも同じ内容の build phase / OTHER_LDFLAGS
+   を鏡像として反映済み（本PRでは mac 上での再生成ができないため手編集。
+   compile検証時に xcodegen 再生成との差分を確認すること）。
 
 ## CI（build.yml）での扱い
 
 - 既存 `build.yml` の SDK ビルドジョブは `AE_SDK_DOWNLOAD_TOKEN` 失効中のため
   現在 NOT_RUN（ADR-0003）。token 更新後に、SDK ダウンロード step の前に
-  Rust ビルド step（上記 `cargo build --release`）を追加する必要がある。
-  本PRでは Win/Mac の定義ファイル側にのみ組み込み済み。
+  Rust ビルド step（上記）を追加する。本PRでは定義ファイル側にのみ組み込み済み。
 
 ## 検証（SDK 不要・ローカル）
 
 ```sh
 mise run test:core   # fmt / clippy -D warnings / cargo test (debug/release)
-make -C ref golden   # golden 再生成（verify/golden/ とバイト一致確認は make -C ref check）
+mise run test:golden  # ref harness verbatim 抽出検証 + golden 再現性
 ```

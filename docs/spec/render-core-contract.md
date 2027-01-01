@@ -73,19 +73,26 @@ FFI境界でスウィズル・変換・コピーは行わない（zero-copy・bi
 `known_legacy_behaviors_preserved` で固定されている。
 
 1. Quality popup は 1 基点（1=Low, 2=Medium, 3=High）だが、添字を
-   0..2 に clamp して `kQualityToDownsample` を引くため、
-   Low→ds=2、Medium→ds=2、High→ds=1。table[0]=4（Low用4倍ダウンサンプル）
-   は到達不能。
+   0..2 に clamp して `kQualityToDownsample` {4,2,1} を引くため、
+   **Low(popup1)→ds=2、Medium(popup2)→ds=1**。
+   High(popup3) は下記2によりカーネルに到達しない。popup値 0 は検証を
+   通過し table[0]=4 を選ぶ（UIからは到達不能。quality_zero goldenケースで固定）。
 2. `ValidateSettings` は `quality >= 3` を拒否するため、**Quality=High は
    描画エラー（PF_Err_UNRECOGNIZED_PARAM_TYPE=514）となり何も描画しない**。
-3. ds==1（Medium/High 相当の経路）では BrightPass の iterate source が
-   出力world（クリア済み）自体のため glow が全面黒になり、出力は実質
-   入力のコピー（float往復の丸めで±1）。
+3. ds==1（Medium のみ。High は2項により描画されない）では BrightPass の
+   iterate source が出力world（クリア済み）自体のため glow が全面黒になり、
+   出力は実質入力のコピー（float往復の丸めで±1）。
 4. CPUの Blend は `blendMode` を無視し常に Screen。Add/Normal 選択時も
    Screen の出力になる。
 5. `BlendScreen8/16` の `(A_u_char)/(A_u_short)` への cast は結果が型範囲を
    超えると UB（x86-64では下位byteに wrap）。Rust core は同一挙動を再現
-   （`cast_u8/cast_u16`）。
+   （`cast_u8/cast_u16`）。wrap反例: goldenケース `wrap_cast`（広面積明部
+   +strength 2000 +bloom 400）で d8 の wrap（例: 入力232→出力22、
+   明部4173チャネル wrap）と d32 のハードクリップ（1.0に4608チャネル）を
+   固定。**d16のwrapは本パイプラインでは構成上到達不能**（glow≤1.0・
+   strength項≤2.0 で screen≤2.0、wrapには screen≥2.0 かつ ir==0 が必要だが
+   暗点のblurは必ず1.0未満になるため）。`wrap_cast_pins_legacy_cast_wrap`
+   テストがこの不変条件を固定する。
 6. フィールド描画時は垂直半径を半分、PAR（0.1<par<10）は水平半径を補正。
 
 ## 6. C ABI（`LiteGlowRenderFFI.h` = `core/render-core/src/abi.rs`）
@@ -111,6 +118,15 @@ AcStatus liteglow_render_frame(const AcParams*, const AcBuffer*,
 - `AcParams.trace`（null可）に `AcTrace`（選択経路の記録）を返す。
   共通骨格に対する製品固有拡張であり、根拠は ADR-0004。
 - 未知の PF_PixelFormat は旧実装と同じく「出力に触れず成功」。
+
+### ホストブリッジの無害な逸脱（記録）
+
+旧 `ProcessWorlds` は cleanup で `pica_basicP->ReleaseSuite(kPFWorldSuite, ...)`
+を明示的に呼んでいたが、`AEFX_SuiteScoper` のデストラクタも同じ suite を
+解放するため、旧実装は実際には **二重 ReleaseSuite** していた。新しい
+ホストブリッジは scoper にのみ解放させている（単一解放）。suite の
+参照カウンタの二重減算は AE ホストで無害（idempotent）であり、描画出力に
+影響しない。この逸脱を意図的に維持する（旧挙動の再現対象外・修正は不要）。
 
 ## 7. 等価性検証（`verify/golden/`）
 

@@ -429,3 +429,157 @@ fn zeroed_trace() -> AcTrace {
         copy_bytes: u64::MAX,
     }
 }
+
+/// Review M6: the wrap_cast counter-example must pin the legacy cast wrap
+/// (inherited defect #4, "the Rust core reproduces the wrap").
+///
+/// - 8bpp: screen results above 1.0 wrap through the low byte of the
+///   cvttss2si result (e.g. input 232 -> output 22 in this fixture): the
+///   expected file must contain many channels where the output is BELOW the
+///   input on bright pixels (screen with a positive glow can never lower a
+///   channel, so any such channel is a wrap).
+/// - 16bpp: the wrap is UNREACHABLE by construction in this pipeline (glow is
+///   capped at 1.0 by the bright-pass MIN, the strength term is at most 2.0,
+///   so screen <= 2.0; wrapping needs screen >= 2.0 exactly at ir == 0, which
+///   requires glow == 1.0 at a fully dark pixel — the blur of a dark pixel
+///   is strictly below 1.0). Recorded here and in the contract doc; the
+///   fixture keeps dark pixels anyway so a future value-range change that
+///   makes the 16bpp wrap reachable shows up as a golden diff.
+/// - 32bpp: no cast — the legacy hard clamp to display white applies.
+#[test]
+fn wrap_cast_pins_legacy_cast_wrap() {
+    let dir = golden_dir();
+
+    // 8bpp: wrap occurred and is pinned.
+    let input = fs::read(dir.join("wrap_cast.d8.input.bin")).unwrap();
+    let expected = fs::read(dir.join("wrap_cast.d8.expected.bin")).unwrap();
+    let (w, h, stride) = (48usize, 32usize, 192usize);
+    let mut wrapped = 0usize;
+    let mut example = None;
+    for y in 0..h {
+        for x in 0..w {
+            for k in 1..4 {
+                let off = y * stride + x * 4 + k;
+                let (iv, ov) = (input[off], expected[off]);
+                if iv > 200 && ov < iv {
+                    wrapped += 1;
+                    if example.is_none() {
+                        example = Some((x, y, k, iv, ov));
+                    }
+                }
+            }
+        }
+    }
+    assert!(
+        wrapped > 1000,
+        "d8 wrap must occur broadly, got {}",
+        wrapped
+    );
+    let (x, y, k, iv, ov) = example.unwrap();
+    println!(
+        "wrap example: pixel ({},{}) channel {} input {} -> output {}",
+        x, y, k, iv, ov
+    );
+    assert!(
+        ov < 250,
+        "a wrapped value must differ from the saturating result"
+    );
+
+    // 16bpp: wrap is unreachable by construction; assert the strongest
+    // reachable invariant instead — no channel is BELOW its input on bright
+    // pixels (no wrap artifacts), so any future reachable-wrap regression
+    // appears as a golden diff rather than silently passing.
+    let input = fs::read(dir.join("wrap_cast.d16.input.bin")).unwrap();
+    let expected = fs::read(dir.join("wrap_cast.d16.expected.bin")).unwrap();
+    let (w, h, stride) = (48usize, 32usize, 384usize);
+    let mut below = 0usize;
+    for y in 0..h {
+        for x in 0..w {
+            for k in 1..4 {
+                let off = y * stride + x * 8 + k * 2;
+                let iv = u16::from_le_bytes([input[off], input[off + 1]]);
+                let ov = u16::from_le_bytes([expected[off], expected[off + 1]]);
+                if iv > 26000 && ov < iv {
+                    below += 1;
+                }
+            }
+        }
+    }
+    assert_eq!(
+        below, 0,
+        "16bpp wrap is unreachable by construction (see doc comment)"
+    );
+
+    // 32bpp: hard clamp to display white (no cast, no wrap).
+    let input = fs::read(dir.join("wrap_cast.d32.input.bin")).unwrap();
+    let expected = fs::read(dir.join("wrap_cast.d32.expected.bin")).unwrap();
+    let (w, h, stride) = (48usize, 32usize, 768usize);
+    let mut clamped = 0usize;
+    for y in 0..h {
+        for x in 0..w {
+            for k in 1..4 {
+                let off = y * stride + x * 16 + k * 4;
+                let iv = f32::from_le_bytes(input[off..off + 4].try_into().unwrap());
+                let ov = f32::from_le_bytes(expected[off..off + 4].try_into().unwrap());
+                if iv < 0.999 && (ov - 1.0).abs() < 1e-6 {
+                    clamped += 1;
+                }
+            }
+        }
+    }
+    assert!(
+        clamped > 1000,
+        "32bpp hard clamp must be pinned, got {}",
+        clamped
+    );
+}
+
+/// Review m6: popup value 0 passes ValidateSettings and selects the
+/// otherwise unreachable kQualityToDownsample[0] = 4x downsample; the trace
+/// must report ds=4.
+#[test]
+fn quality_zero_selects_ds4() {
+    let dir = golden_dir();
+    let manifest: Manifest =
+        serde_json::from_str(&fs::read_to_string(dir.join("manifest.json")).unwrap()).unwrap();
+    let c = manifest
+        .cases
+        .iter()
+        .find(|c| c.case == "quality_zero_ds4.d8")
+        .expect("quality_zero_ds4.d8 case");
+    assert_eq!(c.params["quality"].as_i64(), Some(0));
+    let input = fs::read(dir.join("quality_zero_ds4.d8.input.bin")).unwrap();
+    let mut in_buf = input.clone();
+    let mut out = vec![0u8; 48 * 4 * 32];
+    let mut trace = zeroed_trace();
+    let params = params_from_json(&c.params, &mut trace);
+    let in_ac = AcBuffer {
+        ptr: in_buf.as_mut_ptr(),
+        geom: AcGeometry {
+            width: 48,
+            height: 32,
+            row_bytes: 192,
+        },
+        depth: 8,
+    };
+    let mut out_ac = AcBuffer {
+        ptr: out.as_mut_ptr(),
+        geom: AcGeometry {
+            width: 48,
+            height: 32,
+            row_bytes: 192,
+        },
+        depth: 8,
+    };
+    assert_eq!(
+        render_core::render_frame(&params, &in_ac, &mut out_ac),
+        AcStatus::Ok
+    );
+    assert_eq!(trace.quality_raw, 0);
+    assert_eq!(trace.quality_clamped, 0);
+    assert_eq!(
+        trace.downsample, 4,
+        "popup 0 selects table[0] = 4x downsample"
+    );
+    assert_eq!((trace.ds_width, trace.ds_height), (12, 8));
+}

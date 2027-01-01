@@ -76,3 +76,64 @@ jobs:
           git diff --exit-code --stat -- verify/golden \
             && echo "golden: committed fixtures reproduce byte-identically" \
             || { echo "golden DRIFT: regenerate with 'make -C ref golden'"; exit 1; }
+
+  # Heavy benches: explicit dispatch only (SUPERVISION.md §4). This job lives
+  # in core.yml — NOT verify.yml — because GitHub cannot dispatch a workflow
+  # that is absent from the default branch before merge (verified by RGBDelay).
+  # Push/PR runs skip it via the event-name gate.
+  bench:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: core
+
+      - name: Build benches
+        run: cargo build --benches --release
+        working-directory: core
+
+      # Kernel benches (Rust core vs legacy ref via the same C ABI) with
+      # per-group peak-RSS accounting (Issue #4 review M1: peak memory is
+      # measured and recorded in the quiet CI environment; the local
+      # multi-tenant run in verify/bench/results-2027-01-01.json is
+      # indicative only). /usr/bin/time -v reports the peak RSS of the bench
+      # process, which runs BOTH implementations of the filtered group.
+      - name: Run benches with peak-RSS accounting
+        run: |
+          set -e
+          cd core
+          BIN=$(find target/release/deps -maxdepth 1 -type f -name 'kernel-*' ! -name '*.d' | head -1)
+          echo "bench binary: $BIN"
+          mkdir -p ../.tmp
+          : > ../.tmp/peakmem.txt
+          for g in \
+            kernel_1080p_d8_light kernel_1080p_d8_heavy \
+            kernel_1080p_d32_light kernel_1080p_d32_heavy \
+            kernel_4k_d8_light kernel_4k_d8_heavy \
+            kernel_4k_d32_light kernel_4k_d32_heavy \
+            kernel_1080p_d8_radius5 kernel_1080p_d8_radius10 kernel_1080p_d8_radius24; do
+            echo "=== $g"
+            /usr/bin/time -v "$BIN" "$g" > "../.tmp/bench-$g.out" 2> "../.tmp/bench-$g.time" || true
+            peak_kb=$(grep -oE 'Maximum resident set size \(kbytes\): [0-9]+' "../.tmp/bench-$g.time" | grep -oE '[0-9]+')
+            echo "$g peak_rss_kb=$peak_kb" >> ../.tmp/peakmem.txt
+          done
+          cat ../.tmp/peakmem.txt
+
+      - name: Collect medians/p95/peak memory
+        run: |
+          python3 verify/bench/collect.py --source ci \
+            --peakmem .tmp/peakmem.txt \
+            --out "verify/bench/results-ci.json"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bench-results
+          path: |
+            verify/bench/results-ci.json
+            .tmp/peakmem.txt

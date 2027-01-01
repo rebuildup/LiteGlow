@@ -158,8 +158,9 @@ pub(crate) unsafe fn bright_pass(bright: &mut [u8], ds_w: i32, ds_h: i32, cx: &B
             let off = (y * ds_w + x) as usize * px;
             // Legacy source selection: with factor > 1 the downsampled input
             // world; otherwise the destination world's own pre-write pixel
-            // (cleared, i.e. zero). This is what makes quality Medium/High
-            // (ds == 1) produce a black glow (pre-existing behavior).
+            // (cleared, i.e. zero). This is what makes quality Medium
+            // (ds == 1) produce a black glow (pre-existing behavior; High
+            // never reaches the core — rejected host-side).
             let (use_input, sx, sy) = if cx.factor > 1 {
                 (
                     true,

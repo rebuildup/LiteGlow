@@ -92,7 +92,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "cargo build --release --manifest-path \"$(PROJECT_DIR)/../core/Cargo.toml\"";
+			shellScript = "set -e\ncargo build --release -p render-ffi --target aarch64-apple-darwin\ncargo build --release -p render-ffi --target x86_64-apple-darwin\nmkdir -p ../core/build/core\nlipo -create ../core/target/aarch64-apple-darwin/release/librender_ffi.a ../core/target/x86_64-apple-darwin/release/librender_ffi.a -output ../core/build/core/librender_ffi.a";
 		};
 /* End PBXShellScriptBuildPhase section */
 
@@ -311,7 +311,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
-				OTHER_LDFLAGS = "$(PROJECT_DIR)/../core/target/release/librender_ffi.a";
+				OTHER_LDFLAGS = "$(PROJECT_DIR)/../core/build/core/librender_ffi.a";
 				ARCHS = "$(ARCHS_STANDARD)";
 				CLANG_ENABLE_OBJC_WEAK = YES;
 				COMBINE_HIDPI_IMAGES = YES;
@@ -335,7 +335,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
-				OTHER_LDFLAGS = "$(PROJECT_DIR)/../core/target/release/librender_ffi.a";
+				OTHER_LDFLAGS = "$(PROJECT_DIR)/../core/build/core/librender_ffi.a";
 				ARCHS = "$(ARCHS_STANDARD)";
 				CLANG_ENABLE_OBJC_WEAK = YES;
 				COMBINE_HIDPI_IMAGES = YES;

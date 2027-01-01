@@ -488,6 +488,54 @@
       "sha256_input": "5bfa11e2a4281b6fcb71c4c68bb767781148cf05402d3dd4e20345df78d2e242", "sha256_expected": "15d143b523d9d33cccc3601dd4c9ddb889629a560fbe8d7c7a3fc4f0217e9921",
       "max_abs_err": 0.0, "diff_pixels": 0, "nonfinite": 0, "repeat_identical": true,
       "params": {"strength": 800, "radius": 10, "threshold": 80, "quality": 2, "bloom_intensity": 150, "knee": 10, "blend_mode": 1, "tint": [1, 1, 1], "par": [1, 1], "field": 0, "content": 0}
+    },
+    {
+      "case": "wrap_cast.d8", "depth": 8, "width": 48, "height": 32,
+      "in_stride": 192, "out_stride": 192, "origin": [0, 0],
+      "input_file": "wrap_cast.d8.input.bin", "expected_file": "wrap_cast.d8.expected.bin",
+      "sha256_input": "41336f4fbd5e91ada5e807245c03ce506350d0d412eb25f21c57b4763868da65", "sha256_expected": "5634fcecd015f625de0865a3308d99809373db1fccd08bda4836b57e1603a814",
+      "max_abs_err": 0.0, "diff_pixels": 0, "nonfinite": 0, "repeat_identical": true,
+      "params": {"strength": 2000, "radius": 10, "threshold": 80, "quality": 1, "bloom_intensity": 400, "knee": 10, "blend_mode": 1, "tint": [1, 1, 1], "par": [1, 1], "field": 0, "content": 7}
+    },
+    {
+      "case": "wrap_cast.d16", "depth": 16, "width": 48, "height": 32,
+      "in_stride": 384, "out_stride": 384, "origin": [0, 0],
+      "input_file": "wrap_cast.d16.input.bin", "expected_file": "wrap_cast.d16.expected.bin",
+      "sha256_input": "42630f1a301b5667eb3561577f7673de9f3f1b62480113a71d9f3bc7bf5d6ee6", "sha256_expected": "7d1df66fdb20dcd08ff1d6b70464fd4023d0ed9b48f6940a083b7b1bf29aa0ff",
+      "max_abs_err": 0.0, "diff_pixels": 0, "nonfinite": 0, "repeat_identical": true,
+      "params": {"strength": 2000, "radius": 10, "threshold": 80, "quality": 1, "bloom_intensity": 400, "knee": 10, "blend_mode": 1, "tint": [1, 1, 1], "par": [1, 1], "field": 0, "content": 7}
+    },
+    {
+      "case": "wrap_cast.d32", "depth": 32, "width": 48, "height": 32,
+      "in_stride": 768, "out_stride": 768, "origin": [0, 0],
+      "input_file": "wrap_cast.d32.input.bin", "expected_file": "wrap_cast.d32.expected.bin",
+      "sha256_input": "0c4387a9922e299865a4d2a47ab4982e89a3384ff5175fe97e3fcaaaf43037be", "sha256_expected": "08f46753296b40512f918614f5b0be6f15e4a95fb0aeeff6c9026be0a396c4a7",
+      "max_abs_err": 0.0, "diff_pixels": 0, "nonfinite": 0, "repeat_identical": true,
+      "params": {"strength": 2000, "radius": 10, "threshold": 80, "quality": 1, "bloom_intensity": 400, "knee": 10, "blend_mode": 1, "tint": [1, 1, 1], "par": [1, 1], "field": 0, "content": 7}
+    },
+    {
+      "case": "quality_zero_ds4.d8", "depth": 8, "width": 48, "height": 32,
+      "in_stride": 192, "out_stride": 192, "origin": [0, 0],
+      "input_file": "quality_zero_ds4.d8.input.bin", "expected_file": "quality_zero_ds4.d8.expected.bin",
+      "sha256_input": "783d8a7660b93b82ab63f7d48a52a5064ebbb401ce337e4fdbd4ca5fcdea1116", "sha256_expected": "49120a2c5e4fd6cf16b12495c6101b3bc46b650b123eda89e6b119ec1bd0fa4a",
+      "max_abs_err": 0.0, "diff_pixels": 0, "nonfinite": 0, "repeat_identical": true,
+      "params": {"strength": 800, "radius": 10, "threshold": 80, "quality": 0, "bloom_intensity": 150, "knee": 10, "blend_mode": 1, "tint": [1, 1, 1], "par": [1, 1], "field": 0, "content": 0}
+    },
+    {
+      "case": "quality_zero_ds4.d16", "depth": 16, "width": 48, "height": 32,
+      "in_stride": 384, "out_stride": 384, "origin": [0, 0],
+      "input_file": "quality_zero_ds4.d16.input.bin", "expected_file": "quality_zero_ds4.d16.expected.bin",
+      "sha256_input": "3f63e7bdc537a582addba273e5dfabcc7a4ce2e5c752837b5f9a18c1d255c4d4", "sha256_expected": "a078811bd45ef9132b9716831291b733893c79be468091a18cebe446fafae43c",
+      "max_abs_err": 0.0, "diff_pixels": 0, "nonfinite": 0, "repeat_identical": true,
+      "params": {"strength": 800, "radius": 10, "threshold": 80, "quality": 0, "bloom_intensity": 150, "knee": 10, "blend_mode": 1, "tint": [1, 1, 1], "par": [1, 1], "field": 0, "content": 0}
+    },
+    {
+      "case": "quality_zero_ds4.d32", "depth": 32, "width": 48, "height": 32,
+      "in_stride": 768, "out_stride": 768, "origin": [0, 0],
+      "input_file": "quality_zero_ds4.d32.input.bin", "expected_file": "quality_zero_ds4.d32.expected.bin",
+      "sha256_input": "5bfa11e2a4281b6fcb71c4c68bb767781148cf05402d3dd4e20345df78d2e242", "sha256_expected": "30bf58881ac93c3cd7a5345262fab48a5d6e8fcbfe538034f5003609b7fe7060",
+      "max_abs_err": 0.0, "diff_pixels": 0, "nonfinite": 0, "repeat_identical": true,
+      "params": {"strength": 800, "radius": 10, "threshold": 80, "quality": 0, "bloom_intensity": 150, "knee": 10, "blend_mode": 1, "tint": [1, 1, 1], "par": [1, 1], "field": 0, "content": 0}
     }
   ]
 }

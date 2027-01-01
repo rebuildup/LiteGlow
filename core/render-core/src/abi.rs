@@ -68,7 +68,8 @@ pub struct AcTrace {
     pub quality_raw: i32,
     /// After the legacy clamp (0..2; 3 is rejected host-side before the call).
     pub quality_clamped: i32,
-    /// Legacy downsample factor: popup 1..2 -> 2, popup 3 -> 1.
+    /// Legacy downsample factor: popup 1 (Low) -> 2, popup 2 (Medium) -> 1;
+    /// popup 3 (High) never reaches the core (rejected host-side).
     pub downsample: i32,
     pub ds_width: i32,
     pub ds_height: i32,

@@ -127,6 +127,8 @@ fn render_with_aexlo(
     // LOAD_FAILURE class: load + sequence setup + params setup.
     let mut fx = Host::get().load(plugin).map_err(|e| format!("LOAD_FAILURE: {e}"))?;
 
+    let tint = p["tint"].as_array().ok_or("tint array")?;
+    let tint_f = |i: usize| tint[i].as_f64().unwrap_or(0.0) as f32;
     let params: Vec<(u32, ParamValue)> = vec![
         (1, ParamValue::Float(p["strength"].as_f64().unwrap_or(0.0))),
         (2, ParamValue::Float(p["radius"].as_f64().unwrap_or(0.0))),
@@ -135,8 +137,8 @@ fn render_with_aexlo(
         (5, ParamValue::Float(p["bloom_intensity"].as_f64().unwrap_or(0.0))),
         (6, ParamValue::Float(p["knee"].as_f64().unwrap_or(0.0))),
         (7, ParamValue::Popup(p["blend_mode"].as_i64().unwrap_or(1) as i32)),
-        // Tint color param accepts 0..1 floats per aexlo's Color value.
-        (8, ParamValue::Color([0.0, 0.0, 0.0, 0.0])), // replaced below
+        // Tint color from the manifest params (0..1 per channel; opaque).
+        (8, ParamValue::Color([tint_f(0), tint_f(1), tint_f(2), 1.0])),
     ];
     for (idx, val) in params.into_iter() {
         fx.set_param(idx, val).map_err(|e| format!("LOAD_FAILURE: set_param({idx}): {e}"))?;

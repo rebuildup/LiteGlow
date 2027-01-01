@@ -17,7 +17,7 @@ jobs:
         include:
           - os: windows-latest
             ext: .aex
-          - os: macos-14
+          - os: macos-26
             ext: .plugin
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
@@ -39,42 +39,10 @@ jobs:
       # ... enumerate verify/golden/manifest.json; render old + cand; compare.
       # Failure classification per verify/aexlo/README.md (exit 3/4/5/6).
 
-  # NOT_RUN: same binary prerequisite as aexlo-compare. Criterion benches
-  # (kernel-level old-vs-new) can run on ubuntu without binaries, but the
-  # full numbers recorded for the PR come from a quiet machine; keep this
-  # dispatch-only to avoid noisy CI numbers.
-  bench:
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v4
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: core
-      - uses: dtolnay/rust-toolchain@stable
-      - name: Kernel benches (Rust core vs legacy ref via FFI)
-        run: cargo bench -p render-ffi --bench kernel
-        working-directory: core
-      - name: Post-process medians/p95 into verify/bench/
-        run: |
-          python3 - <<'PY'
-          # Same post-processing as the recorded local run
-          # (verify/bench/results-*.json): medians and p95 from
-          # target/criterion/<bench>/<impl>/sample.json.
-          import json, glob, statistics, pathlib
-          rows = []
-          for est in glob.glob('core/target/criterion/*/*/sample.json'):
-              data = json.load(open(est))['samples']
-              name = pathlib.Path(est).parts[-3]
-              impl = pathlib.Path(est).parts[-2]
-              rows.append({'bench': name, 'impl': impl,
-                           'median_s': statistics.median(data),
-                           'p95_s': sorted(data)[int(0.95 * (len(data) - 1))]})
-          out = 'verify/bench/results-ci.json'
-          json.dump(rows, open(out, 'w'), indent=2)
-          print(f'wrote {out} ({len(rows)} entries)')
-          PY
-      - uses: actions/upload-artifact@v4
-        with:
-          name: bench-results
-          path: verify/bench/results-ci.json
+  # NOTE: the kernel bench job lives in core.yml gated by
+  # `if: github.event_name == 'workflow_dispatch'` (dispatch it with
+  # --ref <ticket branch>). GitHub cannot dispatch a workflow that is not on
+  # the default branch before merge, so it cannot live here (verified by the
+  # RGBDelay mirror PR). The bench job measures medians/p95 AND peak RSS per
+  # bench group (Issue #4 review M1: peak memory is recorded in the quiet CI
+  # environment) and uploads verify/bench/results-ci.json as an artifact.

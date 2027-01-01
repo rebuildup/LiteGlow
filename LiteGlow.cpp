@@ -970,7 +970,6 @@ SmartRender(PF_InData* in_data, PF_OutData* out_data, PF_SmartRenderExtra* extra
         // Get field rendering info from in_data
         settings.field = in_data->field;
 
-        g_lastRenderPath.store(isGPU ? 3 : 2, std::memory_order_relaxed);  // smart GPU / CPU
         if (isGPU) {
             AEFX_SuiteScoper<PF_WorldSuite2> world_suite = AEFX_SuiteScoper<PF_WorldSuite2>(
                 in_data, kPFWorldSuite, kPFWorldSuiteVersion2, out_data);
@@ -978,16 +977,21 @@ SmartRender(PF_InData* in_data, PF_OutData* out_data, PF_SmartRenderExtra* extra
             ERR(world_suite->PF_GetPixelFormat(input_worldP, &pixel_format));
 
 #if HAS_HLSL
+            // Path recording: only the actual GPU render counts as a GPU run.
+            g_lastRenderPath.store(3, std::memory_order_relaxed);  // smart GPU
             err = SmartRenderGPU(in_data, out_data, pixel_format, input_worldP, output_worldP, extraP, &settings);
 #else
             // No GPU framework is advertised on this platform (GPUDeviceSetup
             // clears out_flags2), so AE should not route here. If it ever does,
             // render on the CPU rather than returning success while leaving the
             // output world untouched, which would silently produce a blank frame.
+            // A CPU run must never be recorded as a GPU run.
             (void)pixel_format;
+            g_lastRenderPath.store(2, std::memory_order_relaxed);  // smart CPU (fallback)
             err = ProcessWorlds(in_data, out_data, &settings, input_worldP, output_worldP);
 #endif
         } else {
+            g_lastRenderPath.store(2, std::memory_order_relaxed);  // smart CPU
             err = ProcessWorlds(in_data, out_data, &settings, input_worldP, output_worldP);
         }
     }

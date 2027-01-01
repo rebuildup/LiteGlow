@@ -12,9 +12,12 @@ const SCREEN_BLEND_STRENGTH_MULTIPLIER: f32 = 2.0;
 /// Legacy `MAX_ADJUSTED_BLUR_RADIUS`.
 const MAX_ADJUSTED_BLUR_RADIUS: i32 = 32;
 /// Legacy quality -> downsample table ({4, 2, 1} indexed 0..2). Popup values
-/// are 1-based (1=Low, 2=Medium, 3=High), and 3 is clamped to 2 before the
-/// lookup — so Low/Medium both map to ds=2 and High to ds=1 (pre-existing
-/// behavior, preserved; see docs/spec/render-core-contract.md).
+/// are 1-based (1=Low, 2=Medium, 3=High); 3 is rejected host-side by
+/// ValidateSettings before the call. The lookup yields: popup 1 (Low) -> ds=2,
+/// popup 2 (Medium) -> ds=1 (pre-existing behavior, preserved; see
+/// docs/spec/render-core-contract.md). popup 0 also passes host-side
+/// validation and selects table[0] = 4 (unreachable from the popup UI; covered
+/// by the quality_zero golden case and property tests).
 const QUALITY_TO_DOWNSAMPLE: [i32; 3] = [4, 2, 1];
 const QUALITY_NUM_CHOICES: i32 = 3;
 const QUALITY_HIGH: i32 = 3;
