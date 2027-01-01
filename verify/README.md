@@ -1,6 +1,6 @@
 # verify/ — 検証入口（雛形）
 
-Issue #1 では入口の雛形のみ整備する。中身は Issue #4/#6 で実装する。
+Issue #1 では入口の雛形のみ整備する。中身は Issue #4 で実装する。
 検証方針・NOT_RUN基準は `docs/adr/0003-verification-plan.md` を参照。
 
 ## レイアウト
@@ -8,8 +8,8 @@ Issue #1 では入口の雛形のみ整備する。中身は Issue #4/#6 で実�
 | ディレクトリ | 用途 | 実装Issue | 現在の状態 |
 |---|---|---|---|
 | `golden/` | 固定入力と期待値（ref harness生成の raw dump + manifest.json） | #4 | 雛形（空） |
-| `aexlo/` | 旧SHA版と候補版の .aex/.plugin をホスト外ロード・描画比較するドライバ | #6 | 雛形（空）。実行は CI (win/mac) のみ。現在 NOT_RUN（SDK token失効） |
-| `ae-a8n/` | 実AE検証手順スクリプト（旧プロジェクトコピー・値読戻し・描画確認） | #6 | 雛形（空）。AE入りホストが必要なため本環境では NOT_RUN |
+| `aexlo/` | 旧SHA版と候補版の .aex/.plugin をホスト外ロード・描画比較するドライバ | #4 | 雛形（空）。実行は CI (win/mac) のみ。現在 NOT_RUN（SDK token失効） |
+| `ae-a8n/` | 実AE検証手順スクリプト（旧プロジェクトコピー・値読戻し・描画確認） | #4 | 雛形（空）。AE入りホストが必要なため本環境では NOT_RUN |
 | `bench/` | criterion 系 bench と実測結果の保存（`bench/results-<date>.json`） | #4 | 雛形（空） |
 
 ## 運用ルール
