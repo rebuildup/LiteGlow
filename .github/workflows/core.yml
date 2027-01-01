@@ -1,6 +1,6 @@
 # SDK-free Rust core CI (SUPERVISION.md §4).
 # The `core/` workspace (render-core / render-ffi) is added by a later issue
-# (Issue #4 / #6). Until `core/Cargo.toml` exists the test steps skip and the
+# (Issue #4). Until `core/Cargo.toml` exists the test steps skip and the
 # workflow stays green; a skip is not a pass (see docs/adr/0003-verification-plan.md).
 # Heavy benches and aexlo comparisons are workflow_dispatch only.
 name: core

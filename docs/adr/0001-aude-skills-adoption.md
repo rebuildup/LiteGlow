@@ -1,7 +1,7 @@
 # ADR-0001: aude-skills v0.21.0 採用（project-init 0.3.0 からの移行）
 
 - Status: Accepted
-- Date: 2025-01（Issue #1 基盤PR / branch `1`）
+- Date: 2027-01-01（Issue #1 基盤PR / branch `1`）
 - 関連: PR #2（本ADRを含む移行PR）, PR #3（旧chore/macos-aesdk-template, superseded）, ADR-0002, ADR-0003
 
 ## 決定
@@ -28,6 +28,9 @@ v0.21.0 版に置き換えた。旧コミットは PR 履歴に残る（差分�
 | 更新経路 | `mise run skills-update` 実行前に skill-selection で版を解決（正本: GitHub Releases の latest 正式版） |
 
 版の解決は着手・再開時に行い、採用 tag/SHA を証跡として PR/Issue に残す。
+
+`docs/spec/render-core-contract.md` は Issue #4（コアPR）で作成する。
+基盤PRでは作成しない。
 
 ## 見送り: 旧project-init由来のskills-lock残存エントリ
 

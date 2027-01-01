@@ -2,7 +2,7 @@
 
 - Status: Accepted
 - Date: 2025-01（Issue #1 基盤PR）
-- 関連: ADR-0001, Issue #1, Issue #4/#6（verify/ 実装）, `.github/workflows/core.yml`, `verify/README.md`
+- 関連: ADR-0001, Issue #1, Issue #4（verify/ 実装）, `.github/workflows/core.yml`, `verify/README.md`
 
 ## 前提となる環境上の確定事実
 
@@ -25,7 +25,7 @@
 ### (a) 局所試験（SDK不要）— 実行可能
 
 - 入口: `.github/workflows/core.yml`（push/PRで常時実行）および `mise run test:core`。
-- 対象（Issue #4/#6で `core/` 追加後に有効化）:
+- 対象（Issue #4で `core/` 追加後に有効化）:
   `cargo fmt --check` / `cargo clippy -- -D warnings` /
   `cargo test --workspace`（+ `--release`）。golden等価・契約・並行・失敗注入を含む。
 - `core/` が無い間は job を skip し（`hashFiles('core/Cargo.toml')` 条件）、
@@ -34,7 +34,7 @@
 
 ### (b) aexlo（ホスト外ロード・描画比較）— 条件付き NOT_RUN
 
-- 入口: `verify/aexlo/`（Issue #6 でドライバ実装）。
+- 入口: `verify/aexlo/`（Issue #4 でドライバ実装）。
   旧SHA版と候補版の `.aex`/`.plugin` を別プロセスでロードし同一入力描画を比較。
 - 対象: 8/16/32bpc・余白stride・異原点・透過の固定入力。差分はraw dump主義。
 - 実行環境: CI（windows-latest / macos-26 arm64）のみ。`workflow_dispatch`。
@@ -44,7 +44,7 @@
 
 ### (c) ae-a8n（実AE駆動）— NOT_RUN
 
-- 入口: `verify/ae-a8n/`（Issue #6 で手順スクリプト整備）。
+- 入口: `verify/ae-a8n/`（Issue #4 で手順スクリプト整備）。
   実AEで旧版プロジェクトコピーを開き、値読戻し・変更・描画・固有条件確認。
 - ホスト要件: AE導入済み macOS/Windows ホスト。本環境には存在しない → **NOT_RUN**。
 
