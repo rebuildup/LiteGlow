@@ -17,3 +17,7 @@ ref-ffi = { path = "../ref-ffi" }
 [[bench]]
 name = "kernel"
 harness = false
+
+[[bench]]
+name = "paired"
+harness = false
