@@ -64,6 +64,22 @@ jobs:
         run: cargo test --workspace --release
         working-directory: core
 
+      # Cross-target check (supervision ruling 2027-01-01, mirrored from
+      # Ae_Stretch 071366b): no x86-only code may leak into the mac-arm64
+      # product target. Compile-only (SDK-free); catches E0433-style cfg
+      # leaks across the workspace.
+      - name: cargo check (aarch64 cross-target)
+        if: steps.guard.outputs.has_core == 'true'
+        run: |
+          # ref-ffi's build script compiles the C++ ref harness with the
+          # cc crate for the target, so the cross g++ is required for the
+          # workspace-wide check (still SDK-free).
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq g++-aarch64-linux-gnu
+          rustup target add aarch64-unknown-linux-gnu
+          cargo check --workspace --target aarch64-unknown-linux-gnu
+        working-directory: core
+
       # Reference harness: the committed goldens must reproduce byte-identically
       # from the verbatim legacy kernel extract (SUPERVISION.md 5.3), and the
       # extract itself must still match LiteGlow.cpp@baseline.
