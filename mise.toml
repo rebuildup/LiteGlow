@@ -1,0 +1,92 @@
+# Auxiliary project-local tooling; AE SDK/build toolchain ownership is unchanged.
+# Skills: pinned by skills-lock.json (aude-skills v0.21.0, commit 1f0a4c5a33ad1a9d7294b98f1b15afc1de375df2).
+# macOS build/verify tasks are folded in from PR #3, aligned to AE SDK 25.6
+# (see docs/macos-sdk.md and docs/adr/ADR-0003-verification-plan.md).
+
+[tools]
+bun = "1.4.5"
+rust = "stable"
+xcodegen = "2.46.0"
+
+[tasks.skills-bootstrap]
+description = "Restore the skills pinned in skills-lock.json (frozen; aude-skills v0.21.0 + writing-discipline)"
+run = "bunx skills install --frozen-lockfile"
+
+[tasks.skills-list]
+description = "List skills available from the pinned sources"
+run = "bunx skills add rebuildup/aude-skills --list"
+
+[tasks.skills-update]
+description = "Update skills to latest versions (requires skill-selection routing per AGENTS.md)"
+run = "bunx skills update -p -y"
+
+# Issue #4: the crates/ Rust workspace exists; run the SDK-free checks that
+# mirror .github/workflows/core.yml (fmt / clippy / tests debug+release).
+[tasks."test:core"]
+description = "Run SDK-free Rust core checks (fmt/clippy/test/release-test)"
+run = """
+cd crates
+cargo fmt --all --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+cargo test --workspace --release
+"""
+
+# Reference harness integrity: verbatim extract vs baseline + golden
+# reproducibility (byte-identical regeneration). Complements test:core
+# (which already runs the Rust-side golden equivalence tests).
+[tasks."test:golden"]
+description = "Verify ref harness extract is verbatim and goldens reproduce"
+run = """
+make -C ref check-extract
+make -C ref check-headers
+make -C ref check
+"""
+
+# --- macOS build/verify (external AE SDK 25.6, XcodeGen; see docs/macos-sdk.md) ---
+
+[env]
+AE_PLUGIN_NAME = "LiteGlow"
+AE_PLUGIN_KIND = "effect"
+
+[tasks.sdk-path]
+description = "Print the resolved Adobe After Effects SDK path"
+run = "bash scripts/ae-macos.sh sdk-path"
+
+[tasks.info]
+description = "Print the plug-in identity declared in the PiPL (name, match name, entry point)"
+run = "bash scripts/ae-macos.sh info"
+
+[tasks.generate]
+run = "bash scripts/ae-macos.sh generate"
+
+[tasks.build]
+run = "bash scripts/ae-macos.sh build Debug"
+
+[tasks.build-release]
+run = "bash scripts/ae-macos.sh build Release"
+
+[tasks.verify]
+run = "bash scripts/ae-macos.sh verify Debug"
+
+[tasks.verify-release]
+run = "bash scripts/ae-macos.sh verify Release"
+
+[tasks.install]
+run = "bash scripts/ae-macos.sh install Debug"
+
+[tasks.install-release]
+run = "bash scripts/ae-macos.sh install Release"
+
+[tasks.uninstall]
+run = "bash scripts/ae-macos.sh uninstall"
+
+[tasks.ae-reveal]
+run = "bash scripts/ae-macos.sh reveal"
+
+[tasks.clean]
+run = "bash scripts/ae-macos.sh clean"
+
+[tasks.check]
+description = "Build and verify locally without installing in After Effects"
+run = ["bash scripts/ae-macos.sh build Debug", "bash scripts/ae-macos.sh verify Debug"]

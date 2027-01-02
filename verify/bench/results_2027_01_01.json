@@ -1,0 +1,231 @@
+{
+  "date": "2027-01-01",
+  "environment": {
+    "machine": "x86_64",
+    "system": "Linux",
+    "python": "3.14.10",
+    "rustc": "rustc 1.101.0 (4fe83d837 2026-12-22)",
+    "note": "shared CI-style runner; other benches may run concurrently (noise)"
+  },
+  "command": "cd crates && cargo bench -p render-ffi --bench kernel",
+  "measurement": {
+    "warm_up_time_s": 1,
+    "measurement_time_s": 3,
+    "sample_size": 10,
+    "impls": {
+      "rust_core_ffi": "crates/render-ffi via liteglow_render_frame (C ABI)",
+      "ref_kernel_ffi": "ref/ legacy kernel via ref_liteglow_render_frame (cc -O2, same ABI)"
+    }
+  },
+  "benches": [
+    {
+      "bench": "kernel_1080p_d32_heavy",
+      "rust_core_ffi": {
+        "bench": "kernel_1080p_d32_heavy",
+        "impl": "rust_core_ffi",
+        "samples": 10,
+        "median_s": 1.6539552425,
+        "p95_s": 2.220162358
+      },
+      "ref_kernel_ffi": {
+        "bench": "kernel_1080p_d32_heavy",
+        "impl": "ref_kernel_ffi",
+        "samples": 10,
+        "median_s": 1.1115765775000002,
+        "p95_s": 1.384240178
+      },
+      "median_speedup_ref_over_rust": 0.6720717398735777,
+      "improvement_pct": -32.79282601264223
+    },
+    {
+      "bench": "kernel_1080p_d32_light",
+      "rust_core_ffi": {
+        "bench": "kernel_1080p_d32_light",
+        "impl": "rust_core_ffi",
+        "samples": 10,
+        "median_s": 0.298280184,
+        "p95_s": 0.408812683
+      },
+      "ref_kernel_ffi": {
+        "bench": "kernel_1080p_d32_light",
+        "impl": "ref_kernel_ffi",
+        "samples": 10,
+        "median_s": 0.445121214,
+        "p95_s": 0.51614428
+      },
+      "median_speedup_ref_over_rust": 1.4922922737636504,
+      "improvement_pct": 49.22922737636504
+    },
+    {
+      "bench": "kernel_1080p_d8_heavy",
+      "rust_core_ffi": {
+        "bench": "kernel_1080p_d8_heavy",
+        "impl": "rust_core_ffi",
+        "samples": 10,
+        "median_s": 1.1464810425,
+        "p95_s": 1.970751475
+      },
+      "ref_kernel_ffi": {
+        "bench": "kernel_1080p_d8_heavy",
+        "impl": "ref_kernel_ffi",
+        "samples": 10,
+        "median_s": 1.3245761345,
+        "p95_s": 1.441384348
+      },
+      "median_speedup_ref_over_rust": 1.1553406339904657,
+      "improvement_pct": 15.534063399046572
+    },
+    {
+      "bench": "kernel_1080p_d8_light",
+      "rust_core_ffi": {
+        "bench": "kernel_1080p_d8_light",
+        "impl": "rust_core_ffi",
+        "samples": 10,
+        "median_s": 0.6852618555000001,
+        "p95_s": 0.777111535
+      },
+      "ref_kernel_ffi": {
+        "bench": "kernel_1080p_d8_light",
+        "impl": "ref_kernel_ffi",
+        "samples": 10,
+        "median_s": 0.586089938,
+        "p95_s": 0.746930887
+      },
+      "median_speedup_ref_over_rust": 0.8552788007912107,
+      "improvement_pct": -14.472119920878935
+    },
+    {
+      "bench": "kernel_1080p_d8_radius10",
+      "rust_core_ffi": {
+        "bench": "kernel_1080p_d8_radius10",
+        "impl": "rust_core_ffi",
+        "samples": 10,
+        "median_s": 0.2609432485,
+        "p95_s": 0.388580918
+      },
+      "ref_kernel_ffi": {
+        "bench": "kernel_1080p_d8_radius10",
+        "impl": "ref_kernel_ffi",
+        "samples": 10,
+        "median_s": 0.5614461875000001,
+        "p95_s": 0.660868088
+      },
+      "median_speedup_ref_over_rust": 2.1516026596871316,
+      "improvement_pct": 115.16026596871316
+    },
+    {
+      "bench": "kernel_1080p_d8_radius24",
+      "rust_core_ffi": {
+        "bench": "kernel_1080p_d8_radius24",
+        "impl": "rust_core_ffi",
+        "samples": 10,
+        "median_s": 0.525311743,
+        "p95_s": 0.718368561
+      },
+      "ref_kernel_ffi": {
+        "bench": "kernel_1080p_d8_radius24",
+        "impl": "ref_kernel_ffi",
+        "samples": 10,
+        "median_s": 0.27971397200000003,
+        "p95_s": 0.363477516
+      },
+      "median_speedup_ref_over_rust": 0.5324723380493704,
+      "improvement_pct": -46.752766195062954
+    },
+    {
+      "bench": "kernel_1080p_d8_radius5",
+      "rust_core_ffi": {
+        "bench": "kernel_1080p_d8_radius5",
+        "impl": "rust_core_ffi",
+        "samples": 10,
+        "median_s": 0.519115013,
+        "p95_s": 0.803319656
+      },
+      "ref_kernel_ffi": {
+        "bench": "kernel_1080p_d8_radius5",
+        "impl": "ref_kernel_ffi",
+        "samples": 10,
+        "median_s": 0.45637468449999996,
+        "p95_s": 2.706654898
+      },
+      "median_speedup_ref_over_rust": 0.8791398304252087,
+      "improvement_pct": -12.086016957479128
+    },
+    {
+      "bench": "kernel_4k_d32_heavy",
+      "rust_core_ffi": {
+        "bench": "kernel_4k_d32_heavy",
+        "impl": "rust_core_ffi",
+        "samples": 10,
+        "median_s": 1.625438416,
+        "p95_s": 2.470189049
+      },
+      "ref_kernel_ffi": {
+        "bench": "kernel_4k_d32_heavy",
+        "impl": "ref_kernel_ffi",
+        "samples": 10,
+        "median_s": 0.7565581295,
+        "p95_s": 1.119032856
+      },
+      "median_speedup_ref_over_rust": 0.4654486580683842,
+      "improvement_pct": -53.45513419316158
+    },
+    {
+      "bench": "kernel_4k_d32_light",
+      "rust_core_ffi": {
+        "bench": "kernel_4k_d32_light",
+        "impl": "rust_core_ffi",
+        "samples": 10,
+        "median_s": 0.5699273725,
+        "p95_s": 0.75240174
+      },
+      "ref_kernel_ffi": {
+        "bench": "kernel_4k_d32_light",
+        "impl": "ref_kernel_ffi",
+        "samples": 10,
+        "median_s": 0.7802276539999999,
+        "p95_s": 1.058712315
+      },
+      "median_speedup_ref_over_rust": 1.3689948783781216,
+      "improvement_pct": 36.89948783781216
+    },
+    {
+      "bench": "kernel_4k_d8_heavy",
+      "rust_core_ffi": {
+        "bench": "kernel_4k_d8_heavy",
+        "impl": "rust_core_ffi",
+        "samples": 10,
+        "median_s": 4.808777772,
+        "p95_s": 5.52035269
+      },
+      "ref_kernel_ffi": {
+        "bench": "kernel_4k_d8_heavy",
+        "impl": "ref_kernel_ffi",
+        "samples": 10,
+        "median_s": 2.3268131624999997,
+        "p95_s": 3.672481725
+      },
+      "median_speedup_ref_over_rust": 0.48386789176416106,
+      "improvement_pct": -51.6132108235839
+    },
+    {
+      "bench": "kernel_4k_d8_light",
+      "rust_core_ffi": {
+        "bench": "kernel_4k_d8_light",
+        "impl": "rust_core_ffi",
+        "samples": 10,
+        "median_s": 1.4619800865,
+        "p95_s": 1.578917321
+      },
+      "ref_kernel_ffi": {
+        "bench": "kernel_4k_d8_light",
+        "impl": "ref_kernel_ffi",
+        "samples": 10,
+        "median_s": 0.5796023385,
+        "p95_s": 1.090701194
+      },
+      "median_speedup_ref_over_rust": 0.39645022791492035,
+      "improvement_pct": -60.35497720850797
+    }
+  ]
+}

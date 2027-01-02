@@ -1,0 +1,227 @@
+# SDK-free Rust core CI (SUPERVISION.md §4).
+# The `crates/` workspace (render-core / render-ffi / ref-ffi) landed in Issue #4.
+# Steps: fmt / clippy -D warnings / tests (debug+release), golden reproducibility
+# of the reference harness, and verbatim-extract/header checks of ref/.
+# Heavy benches and aexlo comparisons are workflow_dispatch only (verify.yml).
+name: core
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  core:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      # Full history: ref/extract_kernel.sh and the header check read
+      # LiteGlow.cpp/.h at the Issue #4 baseline SHA via `git show`.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: "Guard: detect Rust core workspace"
+        id: guard
+        run: |
+          if [ -f crates/Cargo.toml ]; then
+            echo "has_core=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_core=false" >> "$GITHUB_OUTPUT"
+            echo "crates/ not yet added (Issue #4); skipping core test steps"
+          fi
+
+      - name: Install Rust stable
+        if: steps.guard.outputs.has_core == 'true'
+        run: rustup default stable
+        # (plain `rustup default stable` per SUPERVISION.md §1.3)
+
+      - name: Install rustfmt and clippy
+        if: steps.guard.outputs.has_core == 'true'
+        run: rustup component add rustfmt clippy
+
+      - uses: Swatinem/rust-cache@v2
+        if: steps.guard.outputs.has_core == 'true'
+        with:
+          workspaces: crates
+
+      - name: Format check
+        if: steps.guard.outputs.has_core == 'true'
+        run: cargo fmt --all --check
+        working-directory: crates
+
+      - name: Clippy
+        if: steps.guard.outputs.has_core == 'true'
+        run: cargo clippy --workspace --all-targets -- -D warnings
+        working-directory: crates
+
+      - name: Tests (debug)
+        if: steps.guard.outputs.has_core == 'true'
+        run: cargo test --workspace
+        working-directory: crates
+
+      - name: Tests (release)
+        if: steps.guard.outputs.has_core == 'true'
+        run: cargo test --workspace --release
+        working-directory: crates
+
+      # Cross-target check (supervision ruling 2027-01-01, mirrored from
+      # Ae_Stretch 071366b): no x86-only code may leak into the mac-arm64
+      # product target. Compile-only (SDK-free); catches E0433-style cfg
+      # leaks across the workspace.
+      - name: cargo check (aarch64 cross-target)
+        if: steps.guard.outputs.has_core == 'true'
+        run: |
+          # ref-ffi's build script compiles the C++ ref harness with the
+          # cc crate for the target, so the cross g++ is required for the
+          # workspace-wide check (still SDK-free).
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq g++-aarch64-linux-gnu
+          rustup target add aarch64-unknown-linux-gnu
+          cargo check --workspace --target aarch64-unknown-linux-gnu
+        working-directory: crates
+
+      # Reference harness: the committed goldens must reproduce byte-identically
+      # from the verbatim legacy kernel extract (SUPERVISION.md 5.3), and the
+      # extract itself must still match LiteGlow.cpp@baseline.
+      - name: Reference harness checks (extract / headers / golden reproducibility)
+        if: steps.guard.outputs.has_core == 'true'
+        run: |
+          make -C ref check-extract
+          make -C ref check-headers
+          make -C ref golden
+          git diff --exit-code --stat -- verify/golden \
+            && echo "golden: committed fixtures reproduce byte-identically" \
+            || { echo "golden DRIFT: regenerate with 'make -C ref golden'"; exit 1; }
+
+  # Heavy benches: explicit dispatch only (SUPERVISION.md §4). This job lives
+  # in core.yml — NOT verify.yml — because GitHub cannot dispatch a workflow
+  # that is absent from the default branch before merge (verified by RGBDelay).
+  # Push/PR runs skip it via the event-name gate.
+  bench:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: crates
+
+      - name: Build benches
+        run: cargo build --benches --release
+        working-directory: crates
+
+      # Kernel benches (Rust core vs legacy ref via the same C ABI) with
+      # per-group peak-RSS accounting (Issue #4 review M1: peak memory is
+      # measured and recorded in the quiet CI environment; the local
+      # multi-tenant run in verify/bench/results_2027_01_01.json is
+      # indicative only). /usr/bin/time -v reports the peak RSS of the bench
+      # process, which runs BOTH implementations of the filtered group.
+      - name: Run benches with peak-RSS accounting
+        run: |
+          set -e
+          cd crates
+          # cargo (1.101) places the bench executable under
+          # target/release/build/<pkg>/<hash>/out/, NOT target/release/deps/,
+          # so ask cargo itself instead of guessing the path (the first
+          # dispatch run found no binary and silently measured nothing).
+          BIN=$(cargo bench -p render-ffi --bench kernel --no-run --message-format=json 2>/dev/null \
+            | python3 -c 'import json, sys
+          for line in sys.stdin:
+              m = json.loads(line)
+              if m.get("reason") == "compiler-artifact" and "bench" in m["target"]["kind"] and m.get("executable"):
+                  print(m["executable"])
+                  break')
+          if [ -z "$BIN" ] || [ ! -x "$BIN" ]; then
+            echo "bench executable not found" >&2
+            exit 1
+          fi
+          echo "bench binary: $BIN"
+          mkdir -p ../.tmp
+          : > ../.tmp/peakmem.txt
+          # Same measurement profile as the local run recorded in ADR-0005:
+          # warmup 1s, measurement 3s, sample_size 10.
+          for g in \
+            kernel_1080p_d8_light kernel_1080p_d8_heavy \
+            kernel_1080p_d32_light kernel_1080p_d32_heavy \
+            kernel_4k_d8_light kernel_4k_d8_heavy \
+            kernel_4k_d32_light kernel_4k_d32_heavy \
+            kernel_1080p_d8_radius5 kernel_1080p_d8_radius10 kernel_1080p_d8_radius24; do
+            echo "=== $g"
+            # --bench is required: without it criterion defaults to test
+            # mode (one smoke pass, no sample.json), which is what
+            # `cargo bench` passes implicitly.
+            /usr/bin/time -v "$BIN" --bench "$g" --warm-up-time 1 --measurement-time 3 --sample-size 10 \
+              > "../.tmp/bench-$g.out" 2> "../.tmp/bench-$g.time"
+            peak_kb=$(grep -oE 'Maximum resident set size \(kbytes\): [0-9]+' "../.tmp/bench-$g.time" | grep -oE '[0-9]+')
+            if [ -z "$peak_kb" ]; then
+              echo "no peak RSS recorded for $g (bench did not run?)" >&2
+              tail -20 "../.tmp/bench-$g.time" 2>/dev/null || echo "(bench time log unavailable)"
+              exit 1
+            fi
+            echo "$g peak_rss_kb=$peak_kb" >> ../.tmp/peakmem.txt
+          done
+          cat ../.tmp/peakmem.txt
+
+      - name: Collect medians/p95/peak memory
+        run: |
+          python3 verify/bench/collect.py --source ci \
+            --peakmem .tmp/peakmem.txt \
+            --out "verify/bench/results_ci.json"
+
+      # Issue #6 (supervisor cross-product notice): drift-robust paired
+      # (interleaved) A/B measurement. The criterion layout measures the
+      # rust block and the ref block in separate windows, so machine drift
+      # between the windows can masquerade as an implementation difference
+      # (quiet-CI run 53130681031 recorded physically impossible orderings).
+      # The paired bench interleaves the implementations sample-by-sample;
+      # its PAIRED_RESULTS line is the drift-robust verdict instrument.
+      - name: Run paired A/B bench (rust vs ref, interleaved)
+        working-directory: crates
+        run: |
+          cargo bench -p render-ffi --bench paired 2>&1 | tee ../.tmp/paired-bench.txt
+          grep -E "^kernel_|PAIRED_RESULTS" ../.tmp/paired-bench.txt
+
+      - uses: actions/upload-artifact@v4
+        name: Upload criterion results
+        with:
+          name: bench-results
+          path: |
+            verify/bench/results_ci.json
+            .tmp/peakmem.txt
+
+      - uses: actions/upload-artifact@v4
+        name: Upload paired bench results
+        with:
+          path: .tmp/paired-bench.txt
+
+  # Compile verification for the aexlo comparison driver (pinned aexlo
+  # =0.4.0, Cargo.lock committed, --locked). Runs on every push/PR because
+  # cargo check is cheap and aexlo supports linux hosts since 0.2.0; actually
+  # LOADING plugin binaries (win/mac) stays in verify.yml and is NOT_RUN
+  # until the SDK token is restored (ADR-0003).
+  aexlo-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CARGO_INCREMENTAL: "0"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: cargo check --locked (aexlo driver)
+        run: cargo check --locked
+        working-directory: verify/aexlo
