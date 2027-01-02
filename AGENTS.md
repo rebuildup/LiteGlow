@@ -3,13 +3,13 @@
 ## 目的と境界
 
 - AE effect plugin「LiteGlow」（glow 描画）。対象: Win + Mac、AE SDK **25.6**。
-  （SDK 26.5 は許諾済み入手経路に存在しないため不使用。詳細は `docs/adr/0003-verification-plan.md`）
+  （SDK 26.5 は許諾済み入手経路に存在しないため不使用。詳細は `docs/adr/ADR-0003-verification-plan.md`）
 - この文書は短い dispatcher。判断の詳細は constitution・profile・ADR へ。
 
 ## 正本
 
 - 正本は GitHub。released state = 既定ブランチ `master`。
-- active release branch: `release-1-1-0`（現行 PiPL version MAJOR=1 MINOR=0 → 次minor 1.1.0。根拠: `docs/adr/0001-aude-skills-adoption.md`）。
+- active release branch: `release-1-1-0`（現行 PiPL version MAJOR=1 MINOR=0 → 次minor 1.1.0。根拠: `docs/adr/ADR-0001-aude-skills-adoption.md`）。
 - Issue = durable scope / acceptance / dependency state。PR = review / integration evidence。
 
 ## bootstrap

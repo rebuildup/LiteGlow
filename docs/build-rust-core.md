@@ -5,30 +5,30 @@
   できない**。本ドキュメントと Win/Mac ビルド定義の変更は **「レビュー済み・
   未compile検証」** とする（ADR-0003 §NOT_RUN）。token更新後のCI compile検証で
   確定させる。
-- Rust側（`core/` workspace）は SDK 不要で `cargo fmt/clippy/test` 全greenを
+- Rust側（`crates/` workspace）は SDK 不要で `cargo fmt/clippy/test` 全greenを
   本ブランチで実施済み（PR本文の証跡参照）。
 
 ## 構成
 
 | 層 | 場所 | 内容 |
 |---|---|---|
-| 純粋コア | `core/render-core` | BrightPass/Blur/Blend カーネル。AE型に非依存 |
-| C ABI | `core/render-ffi` | `liteglow_render_frame`。staticlib `render_ffi`。バッファ検査・catch_unwind・AcStatus |
-| 参照harness | `ref/` + `core/ref-ffi` | 旧カーネルのverbatim抽出（cc -ffp-contract=off -O2）。bench・golden用で製品にはリンクしない |
+| 純粋コア | `crates/render-core` | BrightPass/Blur/Blend カーネル。AE型に非依存 |
+| C ABI | `crates/render-ffi` | `liteglow_render_frame`。staticlib `render_ffi`。バッファ検査・catch_unwind・AcStatus |
+| 参照harness | `ref/` + `crates/ref-ffi` | 旧カーネルのverbatim抽出（cc -ffp-contract=off -O2）。bench・golden用で製品にはリンクしない |
 | ホスト層 | `LiteGlow.cpp` + `LiteGlowRenderFFI.h` | SDK呼出・world寿命・パラメータ単位変換・深度マップを残し、描画をFFIへ委譲 |
 
 ## Windows（`Win/LiteGlow.vcxproj`）
 
 1. **PreBuildEvent**（全構成に追加済み）:
    ```
-   cargo build --release --manifest-path ..\core\Cargo.toml
+   cargo build --release --manifest-path ..\crates\Cargo.toml
    ```
-   → `core\target\release\render_ffi.lib` を生成。
+   → `crates\target\release\render_ffi.lib` を生成。
 2. **Link**: `AdditionalDependencies` に `render_ffi.lib`、
-   `AdditionalLibraryDirectories` に `..\core\target\release` を追加済み。
+   `AdditionalLibraryDirectories` に `..\crates\target\release` を追加済み。
 3. 手動ビルド:
    ```powershell
-   cargo build --release --manifest-path core\Cargo.toml
+   cargo build --release --manifest-path crates\Cargo.toml
    msbuild Win\LiteGlow.sln /p:Configuration=Release /p:Platform=x64
    ```
 4. リンク時に未解決シンボル（`__std_*` 等の CRT 関数）が出た場合は
@@ -43,37 +43,29 @@ ARM64 対応を追加する場合は次の手順で行う（別IssueでPiPL変�
 
 1. `rustup target add aarch64-pc-windows-msvc`
 2. `cargo build --release -p render-ffi --target aarch64-pc-windows-msvc`
-   → `core\target\aarch64-pc-windows-msvc\release\render_ffi.lib`
+   → `crates\target\aarch64-pc-windows-msvc\release\render_ffi.lib`
 3. vcxproj に `ARM64` プラットフォーム構成を追加し、
-   `AdditionalLibraryDirectories` を `..\core\target\aarch64-pc-windows-msvc\release`
+   `AdditionalLibraryDirectories` を `..\crates\target\aarch64-pc-windows-msvc\release`
    に向ける（構成ごとの lib パス分離）。
 4. PiPL に ARM64 用 code resource（`CodeWin64ARM64` 相当）を追加する。
 
-## macOS（`project.yml` / XcodeGen、レガシー `Mac/LiteGlow.xcodeproj` は鏡像）
+## macOS（`.config/xcodegen.json` / XcodeGen）
 
 旧プロジェクトは universal（`ARCHS: "arm64 x86_64"`）のため、Rust staticlib も
 双arch をビルドして `lipo` で universal 化する:
 
-1. **preBuildScripts**（`LiteGlow` target に追加済み）:
-   ```sh
-   set -e
-   cd "$SRCROOT/core"
-   cargo build --release -p render-ffi --target aarch64-apple-darwin
-   cargo build --release -p render-ffi --target x86_64-apple-darwin
-   mkdir -p build/core
-   lipo -create \
-     target/aarch64-apple-darwin/release/librender_ffi.a \
-     target/x86_64-apple-darwin/release/librender_ffi.a \
-     -output build/core/librender_ffi.a
-   ```
-2. **OTHER_LDFLAGS** に `$(SRCROOT)/core/build/core/librender_ffi.a` を追加済み。
+1. **preBuildScripts**（`LiteGlow` target、`.config/xcodegen.json`）は
+   `scripts/build_rust_core.sh` を呼ぶ。同スクリプトが
+   `aarch64-apple-darwin` / `x86_64-apple-darwin` の両 target を build し、
+   `lipo` で `crates/target/universal/release/librender_ffi.a` に統合する。
+2. **OTHER_LDFLAGS** に `$(SRCROOT)/crates/target/universal/release/librender_ffi.a`
+   を指定済み。
 3. 要件: `rustup target add aarch64-apple-darwin x86_64-apple-darwin`。
-4. 生成物 `core/build/`・`core/target/` は `.gitignore` 済み。
-5. XcodeGen 出力は source of truth ではない。`project.yml` を変更したら
+4. 生成物 `crates/target/` は `.gitignore` 済み。
+5. XcodeGen spec は `.config/xcodegen.json` が source of truth。変更したら
    `scripts/ae-macos.sh generate`（xcodegen）で `.xcodeproj` を再生成すること。
-   レガシー `Mac/LiteGlow.xcodeproj` にも同じ内容の build phase / OTHER_LDFLAGS
-   を鏡像として反映済み（本PRでは mac 上での再生成ができないため手編集。
-   compile検証時に xcodegen 再生成との差分を確認すること）。
+   旧 `Mac/LiteGlow.xcodeproj` は tracked 対象から外した（CI は SDK
+   `Template/` 側のプロジェクトを使う。Ae_MultiSlicer と同じ構成）。
 
 ## CI（build.yml）での扱い
 

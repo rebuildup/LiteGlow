@@ -17,7 +17,7 @@ GOLDEN_DIR ?= $(REPO_ROOT)/verify/golden
 # Comparison baseline recorded in Issue #4 ("調査時点の master").
 export LITEGLOW_BASELINE_SHA ?= a0a4d89
 
-HARNESS_SRC := harness.cpp liteglow_kernel_extracted.inc sha256.h ae_stub/ae_stub.h
+HARNESS_SRC := harness.cpp liteglow_kernel_extracted.inc sha256.h sdk_types.h
 
 .PHONY: all golden check check-extract check-headers determinism clean
 
@@ -53,7 +53,7 @@ check-headers:
 	         BLEND_MODE_SCREEN BLEND_MODE_ADD BLEND_MODE_NORMAL \
 	         BLOOM_INTENSITY_MIN BLOOM_INTENSITY_MAX KNEE_MIN KNEE_MAX; do \
 	  a=$$(git show $(LITEGLOW_BASELINE_SHA):LiteGlow.h | grep -m1 "^#define $$m" | awk '{print $$3}' || true); \
-	  b=$$(grep -m1 "^#define $$m" ref/ae_stub/ae_stub.h | awk '{print $$3}' || true); \
+	  b=$$(grep -m1 "^#define $$m" ref/sdk_types.h | awk '{print $$3}' || true); \
 	  if [ "$$a" != "$$b" ]; then echo "header drift: $$m: [$$a] vs stub [$$b]"; ok=0; fi; \
 	done; \
 	if [ $$ok -eq 1 ]; then echo "header check: stub constants match LiteGlow.h@$(LITEGLOW_BASELINE_SHA)"; \

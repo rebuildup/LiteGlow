@@ -203,7 +203,7 @@ ParamsSetup(PF_InData* in_data, PF_OutData* out_data, PF_ParamDef* params[], PF_
 // CPU Render — Rust render core bridge (Issue #4)
 // =============================================================================
 // The CPU pipeline (bright pass with soft knee -> 4-pass box blur -> screen
-// blend with tint) now lives in the Rust render core (core/render-core,
+// blend with tint) now lives in the Rust render core (crates/render-core,
 // called through the C ABI declared in LiteGlowRenderFFI.h). The old kernel
 // code was removed from this file; the verbatim legacy implementation is
 // preserved as the reference harness under ref/ (golden-pinned in

@@ -29,11 +29,11 @@ Restart After Effects, apply **LiteGlow** to a test composition, verify output
 and parameter behavior, and record the host version. A successful build or
 bundle verification is **not** evidence that the host works.
 
-- `mise run generate`: rebuild the generated Xcode project from `project.yml`.
+- `mise run generate`: rebuild the generated Xcode project from `.config/xcodegen.json`.
 - `mise run build-release`: build both arm64 and x86_64.
 - `mise run verify-release`: inspect the Release bundle.
 - `mise run uninstall`: move the installed bundle to a timestamped backup.
-- `mise run clean`: delete generated files, not the legacy Mac project.
+- `mise run clean`: delete generated files, not generated projects.
 
 Keep PiPL match name, registration identifiers and parameter IDs stable.
 SDK headers remain external. Developer ID signing and notarization are out of scope.

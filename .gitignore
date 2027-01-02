@@ -365,8 +365,17 @@ FodyWeavers.xsd
 Skeleton/*
 # XcodeGen generated files and local SDK path
 /LiteGlow.xcodeproj/
+**/LiteGlow.xcodeproj/
 /build/
+/output/
 /.env.local
+.env
+.env.*
+!.env.example
+# Xcode user-specific state (never tracked)
+**/*.xcodeproj/xcuserdata/
+**/*.xcodeproj/project.xcworkspace/xcuserdata/
+**/*.xcworkspace/xcuserdata/
 
 # skills:start
 /.agents/skills/agent-recovery
@@ -397,10 +406,13 @@ Skeleton/*
 /.tmp/
 
 # Rust core workspace build output (Issue #4)
-core/target/
+crates/target/
 # aexlo comparison driver build output (verify/aexlo, Cargo.lock IS committed)
 verify/aexlo/target/
 # Reference harness binary (ref/, built by make -C ref)
 ref/ref_harness
 # Universal Rust core artifact built by the Mac pre-build script (lipo output)
-core/build/
+crates/build/
+
+# aude-skills upstream-relative skill paths recorded in skills-lock.json
+/skills/

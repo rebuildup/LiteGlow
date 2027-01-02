@@ -38,7 +38,7 @@
 #define BUILD_VERSION        1
 // PF_VERSION(1, 1, 0, PF_Stage_DEVELOP, 1); must stay equal to the literal in
 // LiteGlowPiPL.r, which Rez cannot expand a macro for.
-// 1.1.0 develop build 1 == 0x00088001 == 557057 (see docs/spec/render-core-contract.md).
+// 1.1.0 develop build 1 == 0x00088001 == 557057 (see docs/render-core-contract.md).
 #define LITEGLOW_VERSION_VALUE 557057
 
 #define STRENGTH_MIN       0

@@ -1,11 +1,14 @@
 # Heavy verification entry points (Issue #4). workflow_dispatch only
 # (SUPERVISION.md §4: heavy benches and aexlo comparisons do not run on
 # every push). Current status of each job is NOT_RUN — see the reasons
-# inline and docs/adr/0003-verification-plan.md.
+# inline and docs/adr/ADR-0003-verification-plan.md.
 name: verify
 
 on:
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   # NOT_RUN until AE_SDK_DOWNLOAD_TOKEN is restored: the plugin binaries
