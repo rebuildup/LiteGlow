@@ -1,46 +1,152 @@
 # Heavy verification entry points (Issue #4). workflow_dispatch only
 # (SUPERVISION.md §4: heavy benches and aexlo comparisons do not run on
-# every push). Current status of each job is NOT_RUN — see the reasons
-# inline and docs/adr/ADR-0003-verification-plan.md.
+# every push).
+#
+# aexlo-compare is a REAL old-vs-new render comparison: it downloads the
+# prebuilt plugin binaries from the `verify-artifacts` prerelease
+# (produced by build.yml once AE_SDK_DOWNLOAD_TOKEN is restored), renders
+# every tight-stride golden case x depth 8/16/32 through aexlo, and fails
+# on any output diff beyond the golden-test equivalence policy
+# (8/16bpp bit-exact, 32bpp finite 1e-6 relative — see
+# verify/aexlo/src/main.rs `diff_policy`). Missing assets fail loudly at
+# the download step; there is no silent-pass path.
+#
+# Windows leg: NOT_RUN — the verify-artifacts release currently ships
+# macOS binaries only (old-plugin-macos.zip / new-plugin-macos.zip). The
+# driver is platform-symmetric (verify/aexlo/src/main.rs), so a Windows
+# leg can be added by matrixing once a .aex asset is published.
 name: verify
 
 on:
   workflow_dispatch:
+    inputs:
+      artifact_tag:
+        description: "Release tag holding old/new plugin binaries"
+        required: false
+        default: "verify-artifacts"
+      old_sha:
+        description: "Baseline SHA the 'old' binary was built from (recorded in the run summary)"
+        required: false
+        default: ""
+      new_sha:
+        description: "Candidate SHA the 'new' binary was built from (recorded in the run summary)"
+        required: false
+        default: ""
 
 permissions:
   contents: read
 
 jobs:
-  # NOT_RUN until AE_SDK_DOWNLOAD_TOKEN is restored: the plugin binaries
-  # (old SHA + candidate) cannot be built, so there is nothing to compare.
   aexlo-compare:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: windows-latest
-            ext: .aex
-          - os: macos-26
-            ext: .plugin
-    runs-on: ${{ matrix.os }}
+    # aexlo requires Windows x64 / macOS arm64. This leg runs on macOS
+    # arm64; see the header comment for why there is no Windows leg yet.
+    runs-on: macos-26
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-      - name: "Status note"
+      - name: Record inputs
         run: |
-          echo "NOT_RUN prerequisite: build.yml must produce old + candidate binaries first"
-          echo "(blocked by stale AE_SDK_DOWNLOAD_TOKEN; ADR-0003)."
-      # Once binaries exist (build artifacts old/<name>.aex and cand/<name>.aex):
-      # - name: Build driver
-      #   run: cargo build --release
-      #   working-directory: verify/aexlo
-      # - name: Render + compare (all tight-stride golden cases x depths)
-      #   run: |
-      #     set -e
-      #     for case in $(python - <<'PY'
-      # ... enumerate verify/golden/manifest.json; render old + cand; compare.
-      # Failure classification per verify/aexlo/README.md (exit 3/4/5/6).
+          {
+            echo "### aexlo-compare inputs"
+            echo "- artifact_tag: ${{ inputs.artifact_tag }}"
+            echo "- old_sha: ${{ inputs.old_sha }}"
+            echo "- new_sha: ${{ inputs.new_sha }}"
+            echo "- runner: ${{ runner.os }} ${{ runner.arch }}"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Download plugin binaries
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          gh release download "${{ inputs.artifact_tag }}" \
+            -R "${{ github.repository }}" \
+            -p 'old-plugin-macos.zip' -p 'new-plugin-macos.zip' \
+            -p 'manifest.txt' \
+            -D verify-artifacts --clobber
+          # manifest.txt records the SHAs the binaries were built from.
+          cat verify-artifacts/manifest.txt
+          {
+            echo "### verify-artifacts manifest.txt"
+            echo '```'
+            cat verify-artifacts/manifest.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Unpack plugin bundles
+        run: |
+          set -euo pipefail
+          mkdir -p .tmp/aexlo-old .tmp/aexlo-new
+          unzip -q -o verify-artifacts/old-plugin-macos.zip -d .tmp/aexlo-old
+          unzip -q -o verify-artifacts/new-plugin-macos.zip -d .tmp/aexlo-new
+          find .tmp/aexlo-old .tmp/aexlo-new -name '*.plugin' -print
+      - name: Build comparison driver
+        working-directory: verify/aexlo
+        run: cargo build --release --locked
+      - name: Render + compare (all tight-stride golden cases x depths)
+        run: |
+          set -uo pipefail
+          DRIVER=verify/aexlo/target/release/aexlo-verify
+          GOLDEN=verify/golden
+          OUT=.tmp/aexlo-dumps
+          SUMMARY=.tmp/aexlo-summary.tsv
+          mkdir -p "$OUT"
+          : > "$SUMMARY"
+          # Enumerate the same cases the golden tests cover: every manifest
+          # entry whose input stride is tight (in_stride == width * px).
+          # The stride-padding cases are exercised by the SDK-free Rust
+          # tests (aexlo layers are always tight; the driver rejects padded
+          # strides by design — see verify/aexlo/README.md).
+          python3 - "$GOLDEN/manifest.json" > .tmp/aexlo-cases.tsv <<'PY'
+          import json, sys
+          px = {8: 4, 16: 8, 32: 16}
+          m = json.load(open(sys.argv[1]))
+          for c in m["cases"]:
+              if c["in_stride"] == c["width"] * px[c["depth"]]:
+                  stride = c["width"] * px[c["depth"]]
+                  print("\t".join(str(x) for x in
+                      (c["case"], c["depth"], c["width"], c["height"], stride)))
+          PY
+          total=0; failed=0
+          while IFS=$'\t' read -r case depth width height stride; do
+            total=$((total+1))
+            safe=${case//./_}
+            old_out="$OUT/old.${safe}.d${depth}.bin"
+            new_out="$OUT/new.${safe}.d${depth}.bin"
+            status=PASS
+            if ! "$DRIVER" render --plugin .tmp/aexlo-old/LiteGlow.plugin \
+                 --case "$case" --depth "$depth" --golden "$GOLDEN" --out "$old_out"; then
+              status="RENDER_FAILURE old $case d$depth"; failed=$((failed+1))
+            elif ! "$DRIVER" render --plugin .tmp/aexlo-new/LiteGlow.plugin \
+                 --case "$case" --depth "$depth" --golden "$GOLDEN" --out "$new_out"; then
+              status="RENDER_FAILURE new $case d$depth"; failed=$((failed+1))
+            elif ! "$DRIVER" compare --old "$old_out" --new "$new_out" \
+                 --case "$case" --depth "$depth" --width "$width" \
+                 --height "$height" --stride "$stride"; then
+              status="MISMATCH $case d$depth"; failed=$((failed+1))
+            fi
+            printf '%s\t%s\t%s\n' "$case" "$depth" "$status" >> "$SUMMARY"
+            echo "$status"
+          done < .tmp/aexlo-cases.tsv
+          echo "cases=$total failed=$failed" | tee .tmp/aexlo-result.txt
+          {
+            echo "### aexlo-compare result"
+            echo "cases run: $total, failed: $failed"
+            echo '```'
+            cat "$SUMMARY"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          test "$failed" -eq 0
+      - name: Upload render dumps + summary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aexlo-dumps-${{ github.run_id }}
+          path: |
+            .tmp/aexlo-dumps/
+            .tmp/aexlo-cases.tsv
+            .tmp/aexlo-summary.tsv
+            .tmp/aexlo-result.txt
+          if-no-files-found: warn
 
   # NOTE: the kernel bench job lives in core.yml gated by
   # `if: github.event_name == 'workflow_dispatch'` (dispatch it with
