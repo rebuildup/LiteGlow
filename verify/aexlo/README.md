@@ -29,7 +29,7 @@ aexlo-verify compare --old old.control_mixed.d8.bin --new new.control_mixed.d8.b
 
 対象ケース: `verify/golden/manifest.json` の全ケース（tight stride のもの）× 深度
 8/16/32。stride 余白ケースは aexlo の Layer が tight のため Rust 側テスト
-（core/render-core/tests/props.rs）で検証する。
+（crates/render-core/tests/props.rs）で検証する。
 
 ## 失敗分類
 

@@ -1,10 +1,11 @@
 # Auxiliary project-local tooling; AE SDK/build toolchain ownership is unchanged.
 # Skills: pinned by skills-lock.json (aude-skills v0.21.0, commit 1f0a4c5a33ad1a9d7294b98f1b15afc1de375df2).
 # macOS build/verify tasks are folded in from PR #3, aligned to AE SDK 25.6
-# (see docs/macos-sdk.md and docs/adr/0003-verification-plan.md).
+# (see docs/macos-sdk.md and docs/adr/ADR-0003-verification-plan.md).
 
 [tools]
 bun = "1.4.5"
+rust = "stable"
 xcodegen = "2.46.0"
 
 [tasks.skills-bootstrap]
@@ -19,12 +20,12 @@ run = "bunx skills add rebuildup/aude-skills --list"
 description = "Update skills to latest versions (requires skill-selection routing per AGENTS.md)"
 run = "bunx skills update -p -y"
 
-# Issue #4: the core/ Rust workspace exists; run the SDK-free checks that
+# Issue #4: the crates/ Rust workspace exists; run the SDK-free checks that
 # mirror .github/workflows/core.yml (fmt / clippy / tests debug+release).
 [tasks."test:core"]
 description = "Run SDK-free Rust core checks (fmt/clippy/test/release-test)"
 run = """
-cd core
+cd crates
 cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace

@@ -5,7 +5,7 @@ edition = "2021"
 description = "Host-external old-vs-new render comparison driver for LiteGlow via aexlo (Issue #4 acceptance 2)"
 # Runs on Windows x64 / macOS arm64 only (aexlo requirement). NOT_RUN in this
 # environment: no plugin binaries can be built while AE_SDK_DOWNLOAD_TOKEN is
-# stale (docs/adr/0003-verification-plan.md). Run via .github/workflows/verify.yml.
+# stale (docs/adr/ADR-0003-verification-plan.md). Run via .github/workflows/verify.yml.
 # `cargo check` (compile verification) DOES run on Linux in core.yml (aexlo
 # supports cargo check on linux hosts since 0.2.0).
 

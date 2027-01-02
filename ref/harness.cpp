@@ -9,13 +9,14 @@
 // Raw-dump policy: full rows (row_bytes * height) are hashed and compared;
 // no PNG-based judgment for deep formats.
 
-#include "ae_stub/ae_stub.h"
+#include "sdk_types.h"
 #include "liteglow_kernel_extracted.inc"
 #include "sha256.h"
 
 #include <vector>
 #include <string>
 #include <cstdio>
+#include <filesystem>
 #include <cmath>
 
 namespace {
@@ -250,7 +251,7 @@ std::vector<CaseSpec> BuildCases() {
     { auto c = base("radius_fractional", CONTENT_MIXED); c.radius = 10.7f; v.push_back(c); }
     { auto c = base("stride_padding", CONTENT_MIXED); c.in_pad = 8; c.out_pad = 16; v.push_back(c); }
     { auto c = base("origin_offset", CONTENT_MIXED); c.origin_x = 3; c.origin_y = -2; v.push_back(c); }
-    { auto c = base("early_copy", CONTENT_MIXED); c.strength = 0; v.push_back(c); }
+    { auto c = base("early_passthrough", CONTENT_MIXED); c.strength = 0; v.push_back(c); }
     { auto c = base("tiny_frame", CONTENT_MIXED); c.width = 5; c.height = 3; v.push_back(c); }
     { auto c = base("default_quality_medium", CONTENT_MIXED); c.quality = 2; v.push_back(c); }
     // M6 (review): wide bright area + max strength forces the legacy cast
@@ -267,7 +268,7 @@ std::vector<CaseSpec> BuildCases() {
     // (quality >= QUALITY_NUM_CHOICES => PF_Err_UNRECOGNIZED_PARAM_TYPE 514),
     // so the old implementation renders NOTHING for High quality. This is a
     // pre-existing defect, preserved (not fixed) per Issue #4; recorded in
-    // docs/spec/render-core-contract.md and pinned by the host-side contract.
+    // docs/render-core-contract.md and pinned by the host-side contract.
     return v;
 }
 
@@ -379,8 +380,14 @@ int main(int argc, char **argv) {
 
             char name[128];
             snprintf(name, sizeof name, "%s.d%d", cs.name, depth);
-            const std::string inPath = dir + "/" + name + ".input.bin";
-            const std::string expPath = dir + "/" + name + ".expected.bin";
+            // Golden fixtures live one directory per case
+            // (verify/golden/<case>/d<depth>.{input,expected}.bin) so the
+            // directory stays under the file-count limit.
+            const std::string caseDir = dir + "/" + cs.name;
+            std::filesystem::create_directories(caseDir);
+            const std::string fileStem = std::string("d") + std::to_string(depth);
+            const std::string inPath = caseDir + "/" + fileStem + ".input.bin";
+            const std::string expPath = caseDir + "/" + fileStem + ".expected.bin";
             const size_t inBytes = (size_t)inW.w.rowbytes * inW.w.height;
             WriteAllBytes(inPath, inW.storage.data(), inBytes);
             WriteAllBytes(expPath, outW.storage.data(), nbytes);
@@ -393,7 +400,7 @@ int main(int argc, char **argv) {
                     "%s    {\n"
                     "      \"case\": \"%s\", \"depth\": %d, \"width\": %d, \"height\": %d,\n"
                     "      \"in_stride\": %d, \"out_stride\": %d, \"origin\": [%d, %d],\n"
-                    "      \"input_file\": \"%s.input.bin\", \"expected_file\": \"%s.expected.bin\",\n"
+                    "      \"input_file\": \"%s/%s.input.bin\", \"expected_file\": \"%s/%s.expected.bin\",\n"
                     "      \"sha256_input\": \"%s\", \"sha256_expected\": \"%s\",\n"
                     "      \"max_abs_err\": 0.0, \"diff_pixels\": 0, \"nonfinite\": %d, \"repeat_identical\": %s,\n"
                     "      \"params\": {\"strength\": %g, \"radius\": %g, \"threshold\": %g, \"quality\": %d, "
@@ -402,7 +409,7 @@ int main(int argc, char **argv) {
                     "    }",
                     entry ? ",\n" : "", name, depth, cs.width, cs.height,
                     (int)inW.w.rowbytes, (int)outW.w.rowbytes, cs.origin_x, cs.origin_y,
-                    name, name, shaIn, shaExp,
+                    cs.name, fileStem.c_str(), cs.name, fileStem.c_str(), shaIn, shaExp,
                     NonfinitePixels(outW, depth), same ? "true" : "false",
                     (double)cs.strength, (double)cs.radius, (double)cs.threshold, cs.quality,
                     (double)cs.bloom_intensity, (double)cs.knee, cs.blend_mode,

@@ -1,11 +1,11 @@
 // LiteGlowRenderFFI.h — C ABI contract between the AE host layer (C++) and the
-// Rust render core (core/render-core / core/render-ffi, Issue #4).
+// Rust render core (crates/render-core / crates/render-ffi, Issue #4).
 //
 // This header is shared by three consumers:
 //   1. the AE host layer (LiteGlow.cpp) on Windows/macOS,
-//   2. the reference harness FFI entry (ref/ref_entry.cpp),
-//   3. documentation (docs/spec/render-core-contract.md).
-// The Rust side (core/render-core/src/abi.rs) must stay layout-identical;
+//   2. the reference harness FFI entry (ref/legacy_entry.cpp),
+//   3. documentation (docs/render-core-contract.md).
+// The Rust side (crates/render-core/src/abi.rs) must stay layout-identical;
 // sizes are pinned by static_asserts below and by tests/contract.rs.
 //
 // Channels: logically 4 premultiplied channels (alpha, red, green, blue).
@@ -115,7 +115,7 @@ AcStatus ref_liteglow_render_frame(const AcParams *params,
 } /* extern "C" */
 #endif
 
-/* Layout pins — must match core/render-core/src/abi.rs (tests/contract.rs). */
+/* Layout pins — must match crates/render-core/src/abi.rs (tests/contract.rs). */
 #if defined(__cplusplus) && !defined(LITEGLOW_RENDER_FFI_NO_STATIC_ASSERT)
 static_assert(sizeof(AcGeometry) == 16, "AcGeometry layout drift");
 static_assert(sizeof(AcBuffer) == 32, "AcBuffer layout drift");

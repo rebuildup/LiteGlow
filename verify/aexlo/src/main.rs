@@ -248,7 +248,7 @@ mod argb {
 
     pub fn layer_d8(width: u32, height: u32, input: &[u8]) -> Result<Layer<Depth8>, String> {
         let mut px = Vec::with_capacity(input.len() / 4);
-        for c in input.chunks_exact(4) {
+        for c in input.as_chunks::<4>().0 {
             px.push(Pixel::from_argb([c[0], c[1], c[2], c[3]]));
         }
         Layer::new(width, height, px).map_err(err)
@@ -256,7 +256,7 @@ mod argb {
 
     pub fn layer_d16(width: u32, height: u32, input: &[u8]) -> Result<Layer<Depth16>, String> {
         let mut px = Vec::with_capacity(input.len() / 8);
-        for c in input.chunks_exact(8) {
+        for c in input.as_chunks::<8>().0 {
             let ch = |i: usize| u16::from_le_bytes([c[i * 2], c[i * 2 + 1]]);
             px.push(Pixel::from_argb([ch(0), ch(1), ch(2), ch(3)]));
         }
@@ -265,7 +265,7 @@ mod argb {
 
     pub fn layer_d32(width: u32, height: u32, input: &[u8]) -> Result<Layer<Depth32>, String> {
         let mut px = Vec::with_capacity(input.len() / 16);
-        for c in input.chunks_exact(16) {
+        for c in input.as_chunks::<16>().0 {
             let ch = |i: usize| f32::from_le_bytes(c[i * 4..i * 4 + 4].try_into().unwrap());
             px.push(Pixel::from_argb([ch(0), ch(1), ch(2), ch(3)]));
         }
@@ -341,7 +341,7 @@ fn cmd_compare(args: &[String]) -> Result<ExitCode, String> {
     }
 }
 
-/// Same policy as core/render-core/tests/golden.rs: 8/16bpp bit-exact; 32bpp
+/// Same policy as crates/render-core/tests/golden.rs: 8/16bpp bit-exact; 32bpp
 /// finite channels within 1e-6 relative; NaN payloads are not compared.
 fn diff_policy(
     a: &[u8],

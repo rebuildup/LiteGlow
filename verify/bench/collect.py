@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Collect criterion bench results into verify/bench/results-<date>.json.
+"""Collect criterion bench results into verify/bench/results_<date>.json.
 
-Reads core/target/criterion/<group>/<bench_fn>/new/sample.json (criterion 0.5
+Reads crates/target/criterion/<group>/<bench_fn>/new/sample.json (criterion 0.5
 layout), computes median and p95 per bench function, groups rust-vs-ref pairs,
 and records environment, command and sample counts (Issue #4 acceptance 3).
 
-Usage: python3 verify/bench/collect.py [--out results-<date>.json]
+Usage: python3 verify/bench/collect.py [--out results_<date>.json]
        [--source local|ci] [--peakmem <peakmem.txt>]
 
 --peakmem lines: "<bench> peak_rss_kb=<int>" (per bench group, both
@@ -36,13 +36,13 @@ def peakmem(path: str) -> dict:
 
 def main() -> int:
     root = pathlib.Path(__file__).resolve().parents[2]
-    crit = root / "core" / "target" / "criterion"
-    out_arg = sys.argv[sys.argv.index("--out") + 1] if "--out" in sys.argv else f"results-{date.today().isoformat()}.json"
+    crit = root / "crates" / "target" / "criterion"
+    out_arg = sys.argv[sys.argv.index("--out") + 1] if "--out" in sys.argv else f"results_{date.today().isoformat()}.json"
     out_path = pathlib.Path(out_arg)
     if out_path.is_absolute():
         out = out_path
     elif len(out_path.parts) > 1:
-        # Repo-root-relative (e.g. "verify/bench/results-ci.json" from CI).
+        # Repo-root-relative (e.g. "verify/bench/results_ci.json" from CI).
         out = root / out_path
     else:
         # Bare file name: default location next to this script.
@@ -107,13 +107,13 @@ def main() -> int:
                 else "shared multi-tenant dev machine; other benches may run concurrently (noise; indicative only)"
             ),
         },
-        "command": "cd core && cargo bench -p render-ffi --bench kernel",
+        "command": "cd crates && cargo bench -p render-ffi --bench kernel",
         "measurement": {
             "warm_up_time_s": 1,
             "measurement_time_s": 3,
             "sample_size": 10,
             "impls": {
-                "rust_core_ffi": "core/render-ffi via liteglow_render_frame (C ABI)",
+                "rust_core_ffi": "crates/render-ffi via liteglow_render_frame (C ABI)",
                 "ref_kernel_ffi": "ref/ legacy kernel via ref_liteglow_render_frame (cc -O2, same ABI)",
             },
         },
